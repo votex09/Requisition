@@ -60,6 +60,14 @@ namespace TerraStorage
         public bool EnableNetworkKeyUnlock { get; set; }
 
         [DefaultValue(true)]
+        [ReloadRequired]
+        public bool EnableFishingCategory { get; set; }
+
+        [DefaultValue(true)]
+        [ReloadRequired]
+        public bool EnablePetsCategory { get; set; }
+
+        [DefaultValue(true)]
         public bool EnableChestUnlockMessages { get; set; }
 
         [Header("CraftingTree")]

@@ -189,6 +189,16 @@ Configs: {
 			Label: Chest Unlock Message
 			Tooltip: Show a chat message when a chest is unlocked with a key from storage
 		}
+
+		EnableFishingCategory: {
+			Label: Fishing Filter Category
+			Tooltip: Add a Fishing category to the storage filter bar (rods, bait, angler gear). Requires a reload to change
+		}
+
+		EnablePetsCategory: {
+			Label: Pets Filter Category
+			Tooltip: Add a Pets category to the storage filter bar (mounts, vanity and light pets). Requires a reload to change
+		}
 	}
 }
 

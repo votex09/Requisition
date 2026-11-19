@@ -30,6 +30,13 @@
   exempt. Flag `EnableSmartOverflow` (client, default ON). **Single-player only** (MP needs
   the server deposit packet). **Highest-risk port so far — needs careful in-game testing**
   (pickup reentrancy, item-loss edge cases).
+- **P3 Filter categories — done (scoped)** (`feat/extras-merge`). Added **Fishing** and **Pets**
+  categories natively to `UICategoryFilterBar` (enum + `Add()` + `ClassifyItemInstance`), no IL
+  detours. Fishing pulls rods/bait/angler gear out of Tools/Ammo; Pets catches mounts/vanity/
+  light pets. Flags `EnableFishingCategory` + `EnablePetsCategory` (client, default ON,
+  ReloadRequired). **Deferred**: the addon's modded fishing-accessory scan (tooltip + recipe
+  inheritance) and the Clicker/Capture damage-type categories (need optional mods) — revisit
+  after in-game tuning.
 
 ## Provenance & permission
 
