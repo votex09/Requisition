@@ -130,7 +130,7 @@ namespace TerraStorage.Content.UI.Extras
 
             // Copies to keep stepper (label, box and number share one centre-line).
             float stepCenter = y + 12f;
-            Utils.DrawBorderString(sb, "Copies to keep", new Vector2(x, stepCenter - TextHeight("Copies to keep", 0.75f) / 2f), Color.White, 0.75f);
+            UIControls.CenteredText(sb, x, stepCenter, "Copies to keep", Color.White, 0.75f);
             float sx = x + 118f;
             _decRect = new Rectangle((int)sx, (int)(stepCenter - 12f), 26, 24);
             _numRect = new Rectangle((int)(sx + 28f), (int)(stepCenter - 12f), 44, 24);
@@ -141,7 +141,7 @@ namespace TerraStorage.Content.UI.Extras
             string keep = _options.KeepCount.ToString();
             var ks = FontAssets.MouseText.Value.MeasureString(keep) * 0.9f;
             Utils.DrawBorderString(sb, keep,
-                new Vector2(_numRect.X + (_numRect.Width - ks.X) / 2f, stepCenter - ks.Y / 2f), Color.White, 0.9f);
+                new Vector2(_numRect.X + (_numRect.Width - ks.X) / 2f, stepCenter - ks.Y / 2f + UIControls.CenterNudge), Color.White, 0.9f);
             if (_numRect.Contains(Main.MouseScreen.ToPoint()))
             {
                 Main.instance.MouseText("Copies of each item to keep.\nExtra copies are sold.");
@@ -175,9 +175,6 @@ namespace TerraStorage.Content.UI.Extras
                     y += 14f;
                 }
         }
-
-        private static float TextHeight(string s, float scale)
-            => FontAssets.MouseText.Value.MeasureString(s).Y * scale;
 
         private static string ModeLabel(SellMode mode) => mode switch
         {
