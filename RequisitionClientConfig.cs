@@ -53,6 +53,12 @@ namespace TerraStorage
         [DefaultValue(true)]
         public bool EnableRemoteTooltips { get; set; }
 
+        [DefaultValue(true)]
+        public bool EnableNetworkKeyUnlock { get; set; }
+
+        [DefaultValue(true)]
+        public bool EnableChestUnlockMessages { get; set; }
+
         [Header("CraftingTree")]
 
         [DefaultValue(1.0f)]

@@ -11,6 +11,19 @@
   could still be sold until issue #2 is merged. Ky to test in-game.
 - Scope call: `EnableSellDuplicatesTab` lives in the **client** config (it shows/hides a
   client tab); the world-mutation MP risk is handled by the SP-only guard, not the flag.
+- **P4 Live Remote Tooltips — done** (`feat/extras-merge` @ a0d9616). Native `GlobalItem`
+  showing bound coords + used/total capacity (green/yellow/red by fill), unbound/missing
+  states handled. Flag `EnableRemoteTooltips` (client, default ON). Skipped the addon's
+  world-space beacon overlay (extra scope). Ky to test in-game.
+- **P6 Network-key chest unlock — done** (`feat/extras-merge`). Scoped to a **bound Remote
+  Terminal you carry** (no multi-network cache needed): right-click a locked chest, and if you
+  lack the key but your remote's network has it, the chest unlocks and the key is consumed
+  (Shadow Key exempt). Flags `EnableNetworkKeyUnlock` + `EnableChestUnlockMessages` (client,
+  default ON). **Single-player only** (MP unlock must be server-authoritative). Chest frame
+  math is untested in-game — Ky to verify.
+- **P7 Better defrag restack — dropped as redundant.** Our `DefragmentCore.Sweep` already
+  "tops up partial stacks of the same identity" (and respects issue #2 uniqueness), which is
+  exactly what the addon's `ConsolidateStacks` pre-pass did.
 
 ## Provenance & permission
 
