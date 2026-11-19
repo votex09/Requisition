@@ -1,0 +1,136 @@
+# Requisition Extras — merge plan (P0)
+
+Merging **Requisition Extras** (`FallenStar08/RequisitionExtras`, internal name
+`TerraStorageOverflow`, v1.3.0) into Requisition, each feature behind a config flag.
+
+## Provenance & permission
+
+- Author: **FallenStar** (GitHub `FallenStar08`, Steam `Fararagi`, Ko‑Fi `fararagi`).
+- Addon has **no LICENSE file**. Permission rests on the public offer recorded on the
+  Requisition workshop comments:
+  - FallenStar (Aug 15): built the duplicate-seller as "part of my future™ addon".
+  - votex09 (Aug 16): "@FallenStar … I could merge it in if it seems robust enough."
+  Ky (project owner) approved proceeding on this documented offer. Credits go in the
+  workshop description regardless (see bottom).
+- Addon targets tML **2022.9 / 1.4.4**; Requisition is on **2026.09**. Every file needs a
+  port pass + in-game re-test.
+
+## Scope
+
+40 `.cs` files. ~13 user-facing features + shared infra (reflection/detour helpers,
+loggers, localisation stub, network/storage utils).
+
+## Config flag schema (proposed)
+
+Split by what the feature touches. **Client** = pure UX. **Server** = mutates world/disk
+data, so the host should own it in multiplayer. Defaults are **OFF** so merging changes
+nothing for existing Requisition users until a feature is tested and flipped on.
+
+| Flag | Scope | Feature | Reload |
+|---|---|---|---|
+| `EnableSmartOverflow` | Client | Pickup overflow → network (void-bag style) | no |
+| `EnableRightClickDeposit` | Client | Right-click remote = deposit inventory | no |
+| `EnableShiftClickRedirect` | Client | Shift-click from chest overflows to network | no |
+| `EnableLootAllRedirect` | Client | Loot-All excess overflows to network | no |
+| `EnableSellDuplicatesTab` | Server | "Extras" tab: sell duplicate equipment | no |
+| `EnableRemoteTooltips` | Client | Remote shows bound coords + live capacity | no |
+| `EnableStationAutoPopulate` | Client | Crafting-Core "fill stations" button | no |
+| `EnableNetworkKeyUnlock` | Server | Unlock chests with a key held in the network | no |
+| `EnableChestUnlockMessages` | Client | Chat message on network-key unlock | no |
+| `EnableFishingCategory` | Client | Fishing filter category | yes |
+| `EnablePetsCategory` | Client | Pet/light-pet filter category | yes |
+| `EnableClickerCategory` | Client | Clicker-damage category (needs ClickerClass) | yes |
+| `EnableCaptureCategory` | Client | Capture-damage category (needs CaptureDiscClass) | yes |
+| `EnableDefragRestack` | Server | Defragment also restacks within a disk | no |
+| `EnableCustomDiskStacking` | Server | Addon's own stack/uniqueness rules (see conflict) | yes |
+| `EnableMPDepositBuffer` | Server | Batch MP deposits (internal, likely always on) | yes |
+
+Design call for Ky: the client/server split above, and whether defaults stay OFF.
+
+## Per-feature integration map
+
+"Detour target" = the Requisition member the addon hooks. All were re-checked against
+current master and still exist with compatible signatures.
+
+### P1 — Sell Duplicates tab
+- Addon: `Content/UI/Extras/ExtrasTabSystem.cs`, `ExtrasPanel.cs`,
+  `Content/UI/Services/DuplicateSellService.cs`, `Content/UI/Components/{SellReportRow,SummaryRow}.cs`,
+  `Content/UI/Styles/*`.
+- Detours: `TerminalUIState` tab row — `OnActivate`, `UpdateTabVisuals`, `SwitchTab`
+  (adds a 4th tab to `private enum ActiveTab { Storage, Crafting, Disks }`).
+- Integration: add `Extras` to the `ActiveTab` enum + a tab button in `TerminalUIState`;
+  call `DuplicateSellService` directly instead of detouring where possible.
+- Risk: **medium**. Tab enum is private and the addon injects via IL detour; cleaner to
+  add the tab natively. Sell logic must respect issue #2 uniqueness (don't sell a god-roll
+  item that has a distinct perk).
+
+### P2 — Overflow / deposit redirects
+- Addon: `Common/GlobalItems/StorageVacuumLogic.cs`, `RemoteRightClickDeposit.cs`,
+  `Common/ModPlayers/StorageShiftClickPlayer.cs`, `Common/Hooks/ChestUIHookSystem.cs`
+  (detours vanilla `ChestUI.LootAll`), `Common/Systems/RemoteCacheSystem.cs`,
+  `Common/Utils/StorageNetworkHelper.cs`, `Common/Networking/StorageBufferSystem.cs`.
+- Integration: needs the bound-network list + deposit path from `StoragePlayerSystem` /
+  `NetworkHandler`. Reuse Requisition's existing deposit API rather than re-implementing.
+- Risk: **medium-high**. Multi-network cycling + MP buffering is the largest behavioral
+  surface; MP is untested even in the addon.
+
+### P3 — Filter categories (fishing/pets/clicker/capture)
+- Addon: `Common/Hooks/CategoryFilterBarHookSystem.cs` (19KB), `Content/UI/Styles/*`.
+- Detours: `UICategoryFilterBar.InitActiveCategories`, `ClassifyItemInstance` (both
+  private static in current master — confirmed present).
+- Risk: **medium**. Detours private methods; a native extension point on the filter bar
+  would be safer than IL. Clicker/Capture need the optional mods present.
+
+### P4 — Live remote tooltips
+- Addon: `Common/GlobalItems/RemoteTerminalToolTip.cs`, `Common/Systems/TerminalLocationSystem.cs`,
+  `Common/Utils/Items/TooltipsUtils.cs`.
+- Risk: **low**. Self-contained `GlobalItem.ModTooltips`.
+
+### P5 — Crafting-Core auto-populate stations
+- Addon: `Content/UI/Services/CraftingCoreStationInserter.cs` (16KB), `StationEjector.cs`,
+  `Common/Hooks/CraftingCoreUIHookSystem.cs`, `Common/Utils/Items/{RecipeUtils,TileResolverUtils,ItemConditionsUtils}.cs`.
+- Detours: reaches into Crafting-Core UI state via reflection (`_uiState`, `_panel`).
+- Risk: **high**. Deep reflection into Crafting-Core UI that we've edited recently; the
+  station-scan logic is large. Port last, behind its own flag.
+
+### P6 — Unlock chests with network keys
+- Addon: `Content/Tiles/StorageUnlockGlobalTile.cs`, `Common/Utils/Items/TileResolverUtils.cs`.
+- Risk: **low-medium**. `GlobalTile` + a network key lookup.
+
+### P7 — Better defragment (restack)
+- Addon: `Common/Hooks/DefragHook.cs` — detours `StorageWorldSystem.Defragment(List<Guid>)`
+  (public, confirmed present).
+- **Conflict**: overlaps Requisition's own `Defragment`/`DefragmentCore`. Decide whether
+  to fold restack into our `DefragmentCore.Sweep` (preferred, testable) instead of a detour.
+
+### P8 — Custom disk stacking
+- Addon: `Common/Hooks/DiskDataHook.cs` — detours `DiskData.InsertItem`,
+  `DiskData.TagValueEquals`, `DiskData.PerInstanceDataMatches`.
+- **Direct conflict with issue #2**: our fix made items unique when `globalData` differs
+  (god-roll/perk items). The addon's `InsertItem` bypasses NBT for stackables and uses its
+  own type+prefix match. These two must be reconciled or the addon will undo issue #2.
+  Recommend: do NOT port this detour; keep Requisition's uniqueness logic. Flag only if a
+  concrete stacking gap remains after issue #2.
+
+### Reconcile / drop
+- `Common/GlobalItems/RemoteTerminalBindingFix.cs` — collides with PR #5's Remote Terminal
+  binding fix. Likely drop; verify PR #5 covers it.
+- `Common/Commands/TestItemsCommand.cs`, `Common/Utils/Loggers.cs`, `Loca.g.cs` — dev-only,
+  drop or gate behind debug.
+
+## Shared infra to port
+`Common/Utils/Reflection/{Reflect,DetourHelpers}.cs` (only if we keep any detour),
+`Common/Utils/StorageNetworkHelper.cs`, `Common/Utils/Players/InventoryUtils.cs`,
+`Common/Utils/UI/UIUtils.cs`. Prefer replacing detours with direct calls / new public
+hooks on Requisition types now that we own the code.
+
+## Sequencing
+P1 → P4 → P6 → P3 → P2 → P7 → P5, P8 last (or drop). Each phase: port to 2026.09 API,
+gate behind its flag, compile against the real `tModLoader.dll`, Ky tests in-game before
+the next phase.
+
+## Credits (for description_workshop.txt)
+> Extras features (smart overflow, sell duplicates, filter categories, live remote
+> tooltips, crafting-core auto-populate, network-key chest unlock) contributed by
+> **FallenStar** — github.com/FallenStar08 · ko-fi.com/fararagi. Originally the standalone
+> "Requisition Extras" addon, merged with permission.
