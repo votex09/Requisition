@@ -1,5 +1,19 @@
 # Requisition Extras — merge plan (P0)
 
+## Status / decisions
+
+- Ky approved: client/server flag split, **headline features default ON**, start with P1.
+- **P1 Sell Duplicates — done** (`feat/extras-merge` @ e04128d). Native 4th tab, flag
+  `EnableSellDuplicatesTab` (client config, default ON). Reworked to run on
+  `StoredItemStack` and skip `IsUnique` stacks. **MP: refused** (needs a request packet).
+  **Full god-roll protection lands when issue #2 merges** — on master today `IsUnique`
+  covers mod-data but not WeaponPerks globalData, so a WeaponPerk roll on a vanilla item
+  could still be sold until issue #2 is merged. Ky to test in-game.
+- Scope call: `EnableSellDuplicatesTab` lives in the **client** config (it shows/hides a
+  client tab); the world-mutation MP risk is handled by the SP-only guard, not the flag.
+
+## Provenance & permission
+
 Merging **Requisition Extras** (`FallenStar08/RequisitionExtras`, internal name
 `TerraStorageOverflow`, v1.3.0) into Requisition, each feature behind a config flag.
 
