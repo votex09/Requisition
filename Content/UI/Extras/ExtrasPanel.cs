@@ -141,7 +141,7 @@ namespace TerraStorage.Content.UI.Extras
             string keep = _options.KeepCount.ToString();
             var ks = FontAssets.MouseText.Value.MeasureString(keep) * 0.9f;
             Utils.DrawBorderString(sb, keep,
-                new Vector2(_numRect.X + (_numRect.Width - ks.X) / 2f, stepCenter - ks.Y / 2f + UIControls.CenterNudge), Color.White, 0.9f);
+                new Vector2(_numRect.X + (_numRect.Width - ks.X) / 2f, stepCenter - ks.Y / 2f + ks.Y * UIControls.CenterNudgeFrac), Color.White, 0.9f);
             if (_numRect.Contains(Main.MouseScreen.ToPoint()))
             {
                 Main.instance.MouseText("Copies of each item to keep.\nExtra copies are sold.");

@@ -24,15 +24,16 @@ namespace TerraStorage.Content.UI
         public static readonly Color BtnNormal = new Color(63, 82, 151) * 0.85f;
         public static readonly Color BtnHover = new Color(90, 115, 205) * 0.95f;
 
-        // Terraria's font has bottom-heavy leading, so text centred by its line height reads a
-        // touch high against a box; nudge it down to sit level with the box centre.
-        public const float CenterNudge = 2f;
+        // The vanilla font's line box has extra space below the baseline, so a string centred by
+        // its measured height still sits a touch high against a box. Nudge down by a fraction of
+        // the line height (scales with font size) so the visible glyphs sit level with the box.
+        public const float CenterNudgeFrac = 0.3f;
 
         // Draws text horizontally left-aligned at x, vertically centred on centerY (nudged down).
         public static void CenteredText(SpriteBatch sb, float x, float centerY, string text, Color color, float scale)
         {
             var ts = FontAssets.MouseText.Value.MeasureString(text) * scale;
-            Utils.DrawBorderString(sb, text, new Vector2(x, centerY - ts.Y / 2f + CenterNudge), color, scale);
+            Utils.DrawBorderString(sb, text, new Vector2(x, centerY - ts.Y / 2f + ts.Y * CenterNudgeFrac), color, scale);
         }
 
         // Draws just a checkbox box centred vertically on <paramref name="centerY"/>. Returns the
