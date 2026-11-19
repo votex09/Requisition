@@ -36,13 +36,58 @@ namespace TerraStorage.Content.UI.Extras
         public bool BlockedMultiplayer;
     }
 
+    // Which broad equipment groups the sell may touch.
+    public enum EquipmentCategory
+    {
+        Weapons,
+        Armor,
+        Accessories,
+        Other,
+    }
+
+    // Everything the sell honours: the mode, how many copies to keep per group, and which
+    // categories are included.
+    public sealed class SellOptions
+    {
+        public SellMode Mode = SellMode.KeepBestPrefix;
+        public int KeepCount = 1;
+        public readonly HashSet<EquipmentCategory> Included = new()
+        {
+            EquipmentCategory.Weapons,
+            EquipmentCategory.Armor,
+            EquipmentCategory.Accessories,
+            EquipmentCategory.Other,
+        };
+    }
+
     public static class DuplicateSellService
     {
+        // Broad equipment group for a stored stack, mirroring how the storage filter bar sorts
+        // items so the Extras tab's category toggles line up with what the player sees.
+        public static EquipmentCategory CategoryOf(Item item)
+        {
+            if (item.mountType != -1)
+                return EquipmentCategory.Other;
+            if (item.accessory)
+                return EquipmentCategory.Accessories;
+            if (item.headSlot >= 0 || item.bodySlot >= 0 || item.legSlot >= 0)
+                return EquipmentCategory.Armor;
+            if (item.damage > 0 || item.ammo > 0 || item.bait > 0 || item.pick > 0 || item.axe > 0
+                || item.hammer > 0 || item.fishingPole > 0)
+                return EquipmentCategory.Weapons;
+            return EquipmentCategory.Other;
+        }
+
+        // Whether a stack is in scope given the included categories.
+        public static bool ShouldSell(Item item, SellOptions options)
+            => options.Included.Contains(CategoryOf(item));
+
         // Sells duplicate unstackable equipment across the given disks. Returns a report; the
         // caller shows it. Coins go to the local player. In singleplayer this mutates the disks
         // directly and bumps the storage version so the grid refreshes and the world saves.
-        public static SellReport Execute(IReadOnlyList<Guid> diskIds, SellMode mode)
+        public static SellReport Execute(IReadOnlyList<Guid> diskIds, SellOptions options)
         {
+            options ??= new SellOptions();
             var report = new SellReport();
 
             // Disk data is authoritative on the server; a client editing it would desync. MP
@@ -62,11 +107,11 @@ namespace TerraStorage.Content.UI.Extras
                 return report;
 
             var favorites = StoragePlayerSystem.Local;
-            var candidates = CollectCandidates(disks, favorites);
+            var candidates = CollectCandidates(disks, favorites, options);
             if (candidates.Count == 0)
                 return report;
 
-            var toSell = SelectToSell(candidates, mode);
+            var toSell = SelectToSell(candidates, options.Mode, Math.Max(1, options.KeepCount));
             if (toSell.Count == 0)
                 return report;
 
@@ -113,7 +158,7 @@ namespace TerraStorage.Content.UI.Extras
         // Unstackable equipment only, skipping favorites, unloaded mod items, and any stack that
         // is its own item (IsUnique) - the last rule is what keeps a god-roll weapon from being
         // treated as a spare copy of a plain one.
-        private static List<Candidate> CollectCandidates(List<DiskData> disks, StoragePlayerSystem favorites)
+        private static List<Candidate> CollectCandidates(List<DiskData> disks, StoragePlayerSystem favorites, SellOptions options)
         {
             var list = new List<Candidate>();
             foreach (var disk in disks)
@@ -130,6 +175,8 @@ namespace TerraStorage.Content.UI.Extras
                         continue;
                     if (favorites.IsItemFavorited(item.type, item.prefix))
                         continue;
+                    if (!ShouldSell(item, options))
+                        continue;
 
                     list.Add(new Candidate
                     {
@@ -145,23 +192,28 @@ namespace TerraStorage.Content.UI.Extras
             return list;
         }
 
-        private static List<Candidate> SelectToSell(List<Candidate> candidates, SellMode mode)
+        private static List<Candidate> SelectToSell(List<Candidate> candidates, SellMode mode, int keepCount)
         {
+            if (keepCount < 1)
+                keepCount = 1;
             var sold = new List<Candidate>();
 
             if (mode == SellMode.ExactMatchesOnly)
             {
-                var seen = new HashSet<(int, int)>();
+                // Keep up to keepCount copies of each exact type+prefix, sell the rest.
+                var seen = new Dictionary<(int, int), int>();
                 foreach (var c in candidates)
                 {
                     var key = (c.Type, c.Prefix);
-                    if (!seen.Add(key))
-                        sold.Add(c); // a second+ copy of the exact same type+prefix
+                    seen.TryGetValue(key, out int n);
+                    seen[key] = n + 1;
+                    if (n >= keepCount)
+                        sold.Add(c);
                 }
                 return sold;
             }
 
-            // Group by type; keep one, sell the rest.
+            // Group by type; keep up to keepCount, sell the rest.
             var groups = new Dictionary<int, List<Candidate>>();
             foreach (var c in candidates)
             {
@@ -172,20 +224,19 @@ namespace TerraStorage.Content.UI.Extras
 
             foreach (var g in groups.Values)
             {
-                if (g.Count < 2)
+                if (g.Count <= keepCount)
                     continue;
 
-                int keepIndex = 0;
-                if (mode == SellMode.KeepBestPrefix)
-                {
-                    for (int i = 1; i < g.Count; i++)
-                        if (g[i].Value > g[keepIndex].Value)
-                            keepIndex = i; // first wins ties
-                }
+                // KeepBestPrefix keeps the highest-value copies (stable: ties keep first found);
+                // KeepFirstFound keeps the first keepCount in scan order.
+                List<Candidate> ordered = mode == SellMode.KeepBestPrefix
+                    ? g.Select((c, idx) => (c, idx))
+                        .OrderByDescending(x => x.c.Value).ThenBy(x => x.idx)
+                        .Select(x => x.c).ToList()
+                    : g;
 
-                for (int i = 0; i < g.Count; i++)
-                    if (i != keepIndex)
-                        sold.Add(g[i]);
+                for (int i = keepCount; i < ordered.Count; i++)
+                    sold.Add(ordered[i]);
             }
 
             return sold;

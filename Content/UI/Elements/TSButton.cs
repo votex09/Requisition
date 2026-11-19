@@ -13,7 +13,7 @@ namespace TerraStorage.Content.UI.Elements
     // Hover sound, enabled/disabled state, centered text.
     public class TSButton : UIElement
     {
-        private readonly string _text;
+        private string _text;
         private readonly float _textScale;
         private bool _hovered;
 
@@ -24,6 +24,9 @@ namespace TerraStorage.Content.UI.Elements
             _text = text;
             _textScale = textScale;
         }
+
+        // Updates the button label after construction (used by toggle/stepper widgets).
+        public void SetText(string text) => _text = text;
 
         public override void MouseOver(UIMouseEvent evt)
         {

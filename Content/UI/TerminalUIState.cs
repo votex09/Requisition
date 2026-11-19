@@ -254,12 +254,14 @@ namespace TerraStorage.Content.UI
 
                 // Build the panel now (like _craftingPanel) so the framework initialises it once;
                 // it is only appended to the window when the tab is first shown.
-                float extrasHeight = _panelHeight - ContentY - FooterHeight;
+                // Uses DisksContentY (not ContentY) so it sits right under the tabs - the Extras
+                // tab has no search/filter bars, so ContentY would leave a large empty gap.
+                float extrasHeight = _panelHeight - DisksContentY - 30f;
                 _extrasPanel = new ExtrasPanel(() => _connectedDiskIds, RefreshItems);
                 _extrasPanel.Width.Set(-20, 1f);
                 _extrasPanel.Height.Set(extrasHeight, 0f);
                 _extrasPanel.Left.Set(10, 0f);
-                _extrasPanel.Top.Set(ContentY, 0f);
+                _extrasPanel.Top.Set(DisksContentY, 0f);
                 _extrasPanel.OnInitialize();
             }
 
