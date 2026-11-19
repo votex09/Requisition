@@ -1,4 +1,14 @@
 # Requisition Changelog
+## [0.6.0]
+
+### Added
+Extras features contributed by **FallenStar** (github.com/FallenStar08), merged from the standalone "Requisition Extras" addon with permission. Each can be turned off in Mods → Requisition → Config → Extras:
+- **Smart Overflow** — when your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal (single-player)
+- **Sell Duplicates tab** — a new Extras tab in the Terminal that sells spare copies of unstackable gear held in your network; favourited and unique items are never sold
+- **Fishing and Pets filter categories** — new filter buttons in the storage search bar
+- **Live Remote Terminal tooltip** — hovering a bound Remote Terminal shows its coordinates and the network's used/total capacity
+- **Unlock chests from storage** — open a locked chest with a key held in your network while carrying a bound Remote Terminal (single-player)
+
 ## [0.5.20]
 
 ### Fixed
