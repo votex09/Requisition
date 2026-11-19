@@ -51,6 +51,9 @@ namespace TerraStorage
         public bool EnableSellDuplicatesTab { get; set; }
 
         [DefaultValue(true)]
+        public bool EnableSmartOverflow { get; set; }
+
+        [DefaultValue(true)]
         public bool EnableRemoteTooltips { get; set; }
 
         [DefaultValue(true)]

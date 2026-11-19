@@ -24,6 +24,12 @@
 - **P7 Better defrag restack — dropped as redundant.** Our `DefragmentCore.Sweep` already
   "tops up partial stacks of the same identity" (and respects issue #2 uniqueness), which is
   exactly what the addon's `ConsolidateStacks` pre-pass did.
+- **P2 Smart Overflow — done** (`feat/extras-merge`). Void-bag-style: when inventory is full,
+  pickups route to the network of a bound Remote Terminal you carry (`StorageOverflowPlayer`
+  ModPlayer + `StorageOverflowGlobalItem` pickup range), reentrancy-guarded, coins/hearts
+  exempt. Flag `EnableSmartOverflow` (client, default ON). **Single-player only** (MP needs
+  the server deposit packet). **Highest-risk port so far — needs careful in-game testing**
+  (pickup reentrancy, item-loss edge cases).
 
 ## Provenance & permission
 

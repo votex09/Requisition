@@ -170,6 +170,11 @@ Configs: {
 			// Tooltip: Adds an Extras tab to the Terminal that sells spare copies of unstackable gear held in your storage network. Favourited and unique (per-instance) items are never sold
 		}
 
+		EnableSmartOverflow: {
+			// Label: Smart Overflow
+			// Tooltip: When your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal. Single-player only
+		}
+
 		EnableRemoteTooltips: {
 			// Label: Remote Terminal Tooltip
 			// Tooltip: Hovering a bound Remote Terminal shows its Terminal coordinates and the network's used / total capacity
