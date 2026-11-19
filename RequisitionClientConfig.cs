@@ -43,7 +43,7 @@ namespace TerraStorage
             return Math.Clamp(configuredRows, MinimumGridScrollRows, MaximumGridScrollRows);
         }
 
-        [Header("Extras")]
+        [Header("Utilities")]
 
         // Extras features merged from the standalone "Requisition Extras" addon by FallenStar
         // (github.com/FallenStar08), merged with permission. Each gates one contributed feature.

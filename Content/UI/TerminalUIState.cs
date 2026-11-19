@@ -244,7 +244,7 @@ namespace TerraStorage.Content.UI
             if (RequisitionClientConfig.Instance?.EnableSellDuplicatesTab == true)
             {
                 _tabsRowWidth = 451f;
-                _extrasTab = new TSTab("Extras");
+                _extrasTab = new TSTab("Utilities");
                 _extrasTab.Width.Set(105, 0f);
                 _extrasTab.Height.Set(TabsHeight, 0f);
                 _extrasTab.Left.Set(346, 0f);

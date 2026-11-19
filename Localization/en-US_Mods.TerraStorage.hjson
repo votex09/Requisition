@@ -142,7 +142,7 @@ Configs: {
 			Appearance: Appearance
 			CraftingTree: Crafting Tree
 			General: General
-			Extras: Extras
+			Utilities: Utilities
 		}
 
 		PanelUnderlayOpacity: {
@@ -167,7 +167,7 @@ Configs: {
 
 		EnableSellDuplicatesTab: {
 			Label: Sell Duplicates Tab
-			Tooltip: Adds an Extras tab to the Terminal that sells spare copies of unstackable gear held in your storage network. Favourited and unique (per-instance) items are never sold
+			Tooltip: Adds the Utilities tab to the Terminal that sells spare copies of unstackable gear held in your storage network. Favourited and unique (per-instance) items are never sold
 		}
 
 		EnableSmartOverflow: {
