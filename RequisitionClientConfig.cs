@@ -43,6 +43,13 @@ namespace TerraStorage
             return Math.Clamp(configuredRows, MinimumGridScrollRows, MaximumGridScrollRows);
         }
 
+        [Header("Extras")]
+
+        // Extras features merged from the standalone "Requisition Extras" addon by FallenStar
+        // (github.com/FallenStar08), merged with permission. Each gates one contributed feature.
+        [DefaultValue(true)]
+        public bool EnableSellDuplicatesTab { get; set; }
+
         [Header("CraftingTree")]
 
         [DefaultValue(1.0f)]

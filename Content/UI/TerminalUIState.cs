@@ -17,6 +17,7 @@ using TerraStorage.Content.Tiles;
 using TerraStorage.Common;
 using TerraStorage.Systems;
 using TerraStorage.Content.UI.Elements;
+using TerraStorage.Content.UI.Extras;
 using TerraStorage.Helpers;
 
 namespace TerraStorage.Content.UI
@@ -74,11 +75,15 @@ namespace TerraStorage.Content.UI
         private List<ConsolidatedItem> _cachedItems = new();
 
         // Tabs
-        private enum ActiveTab { Storage, Crafting, Disks }
+        private enum ActiveTab { Storage, Crafting, Disks, Extras }
         private TSTab _storageTab;
         private TSTab _craftingTab;
         private TSTab _disksTab;
+        private TSTab _extrasTab;
+        private ExtrasPanel _extrasPanel;
         private ActiveTab _activeTab;
+        // Right edge of the tab row in the drag-zone hit-test; widens when the Extras tab is shown.
+        private float _tabsRowWidth = 360f;
 
         // Sorting
         private SortMode _currentSort = SortMode.ID;
@@ -190,7 +195,7 @@ namespace TerraStorage.Content.UI
                 // In the tab row: exclude where tabs and close button sit
                 if (mouse.Y >= id.Y && mouse.Y <= id.Y + TabsHeight + 5)
                 {
-                    if (mouse.X < id.X + 360) return false; // three tabs span ~0–360px
+                    if (mouse.X < id.X + _tabsRowWidth) return false; // tabs span ~0–360px (451 with Extras)
                     if (mouse.X > id.X + id.Width - 40) return false; // close button
                 }
                 return true;
@@ -234,6 +239,29 @@ namespace TerraStorage.Content.UI
             _disksTab.Top.Set(TabsY, 0f);
             _disksTab.OnLeftClick += (evt, el) => SwitchTab(ActiveTab.Disks);
             _mainPanel.Append(_disksTab);
+
+            // Extras tab (Sell Duplicates) — contributed by FallenStar, gated by config.
+            if (RequisitionClientConfig.Instance?.EnableSellDuplicatesTab == true)
+            {
+                _tabsRowWidth = 451f;
+                _extrasTab = new TSTab("Extras");
+                _extrasTab.Width.Set(105, 0f);
+                _extrasTab.Height.Set(TabsHeight, 0f);
+                _extrasTab.Left.Set(346, 0f);
+                _extrasTab.Top.Set(TabsY, 0f);
+                _extrasTab.OnLeftClick += (evt, el) => SwitchTab(ActiveTab.Extras);
+                _mainPanel.Append(_extrasTab);
+
+                // Build the panel now (like _craftingPanel) so the framework initialises it once;
+                // it is only appended to the window when the tab is first shown.
+                float extrasHeight = _panelHeight - ContentY - FooterHeight;
+                _extrasPanel = new ExtrasPanel(() => _connectedDiskIds, RefreshItems);
+                _extrasPanel.Width.Set(-20, 1f);
+                _extrasPanel.Height.Set(extrasHeight, 0f);
+                _extrasPanel.Left.Set(10, 0f);
+                _extrasPanel.Top.Set(ContentY, 0f);
+                _extrasPanel.OnInitialize();
+            }
 
             // Search bar
             _searchBar = new StorageSearchBar();
@@ -360,6 +388,14 @@ namespace TerraStorage.Content.UI
                     _mainPanel.Append(_filterBar);
                     _mainPanel.Append(_sortBar);
                     break;
+                case ActiveTab.Extras:
+                    if (_extrasPanel != null)
+                        _mainPanel.RemoveChild(_extrasPanel);
+                    // Restore the bars the Extras tab hides.
+                    _mainPanel.Append(_searchBar);
+                    _mainPanel.Append(_filterBar);
+                    _mainPanel.Append(_sortBar);
+                    break;
             }
 
             _activeTab = tab;
@@ -392,6 +428,13 @@ namespace TerraStorage.Content.UI
                     _diskPanel.Refresh();
                     _mainPanel.Append(_diskPanel);
                     break;
+                case ActiveTab.Extras:
+                    // The Extras tab owns the whole content area: hide the storage chrome.
+                    _mainPanel.RemoveChild(_searchBar);
+                    _mainPanel.RemoveChild(_filterBar);
+                    _mainPanel.RemoveChild(_sortBar);
+                    _mainPanel.Append(_extrasPanel);
+                    break;
             }
         }
 
@@ -415,6 +458,15 @@ namespace TerraStorage.Content.UI
             _storageTab.Recalculate();
             _craftingTab.Recalculate();
             _disksTab.Recalculate();
+
+            if (_extrasTab != null)
+            {
+                bool extrasSel = _activeTab == ActiveTab.Extras;
+                _extrasTab.Active = extrasSel;
+                _extrasTab.Top.Set(extrasSel ? TabsY - 3 : TabsY, 0f);
+                _extrasTab.Height.Set(extrasSel ? TabsHeight + 3 : TabsHeight, 0f);
+                _extrasTab.Recalculate();
+            }
         }
 
         private void RefreshDiskConnections()
