@@ -142,6 +142,7 @@ Configs: {
 			// Appearance: Appearance
 			// CraftingTree: Crafting Tree
 			// General: General
+			// Extras: Extras
 		}
 
 		PanelUnderlayOpacity: {
@@ -162,6 +163,26 @@ Configs: {
 		GridScrollRows: {
 			// Tooltip: How many rows one mouse wheel notch scrolls in the item, recipe, NPC and disk panes (1-255)
 			// Label: Grid Scroll Rows
+		}
+
+		EnableSellDuplicatesTab: {
+			// Label: Sell Duplicates Tab
+			// Tooltip: Adds an Extras tab to the Terminal that sells spare copies of unstackable gear held in your storage network. Favourited and unique (per-instance) items are never sold
+		}
+
+		EnableRemoteTooltips: {
+			// Label: Remote Terminal Tooltip
+			// Tooltip: Hovering a bound Remote Terminal shows its Terminal coordinates and the network's used / total capacity
+		}
+
+		EnableNetworkKeyUnlock: {
+			// Label: Unlock Chests From Storage
+			// Tooltip: Open a locked chest with a key held in your storage network, as long as you carry a bound Remote Terminal. Single-player only
+		}
+
+		EnableChestUnlockMessages: {
+			// Label: Chest Unlock Message
+			// Tooltip: Show a chat message when a chest is unlocked with a key from storage
 		}
 	}
 }
