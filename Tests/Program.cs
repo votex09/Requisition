@@ -2601,8 +2601,10 @@ namespace TerraStorage.Tests
                 "Content/UI/Elements/UIDiskPanel.cs",
                 "Content/UI/Elements/UISortBar.cs",
                 "Content/UI/Encyclopedia/EncyclopediaState.cs",
+                "Content/UI/Extras/ExtrasPanel.cs",
                 "Content/UI/FavoritedRecipesPanelSystem.cs",
                 "Content/UI/TerminalUIState.cs",
+                "Content/UI/UIControls.cs",
                 "Content/UI/UIFavoritedRecipesPanel.cs"
             };
 

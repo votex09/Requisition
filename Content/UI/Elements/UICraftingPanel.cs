@@ -1764,10 +1764,7 @@ namespace TerraStorage.Content.UI.Elements
             var cbRect = new Rectangle(cbX, cbY, checkboxSize, checkboxSize);
             _cleanCraftCheckRect = cbRect;
             bool cbHover = cbRect.Contains(Main.MouseScreen.ToPoint());
-            Color cbBg = cbHover ? new Color(83, 104, 181)
-                       : _cleanCraft ? new Color(80, 130, 60)
-                       : new Color(53, 74, 141);
-            Utils.DrawInvBG(spriteBatch, cbRect, cbBg);
+            UIControls.CheckboxBox(spriteBatch, cbX, cbY + checkboxSize / 2f, checkboxSize, _cleanCraft, cbHover);
             if (cbHover)
             {
                 Main.LocalPlayer.mouseInterface = true;
@@ -1780,10 +1777,7 @@ namespace TerraStorage.Content.UI.Elements
             var invCbRect = new Rectangle(invCbX, cbY, checkboxSize, checkboxSize);
             _craftToInvCheckRect = invCbRect;
             bool invCbHover = invCbRect.Contains(Main.MouseScreen.ToPoint());
-            Color invCbBg = invCbHover ? new Color(83, 104, 181)
-                          : _craftToInventory ? new Color(80, 130, 60)
-                          : new Color(53, 74, 141);
-            Utils.DrawInvBG(spriteBatch, invCbRect, invCbBg);
+            UIControls.CheckboxBox(spriteBatch, invCbX, cbY + checkboxSize / 2f, checkboxSize, _craftToInventory, invCbHover);
             if (invCbHover)
             {
                 Main.LocalPlayer.mouseInterface = true;
@@ -1797,10 +1791,7 @@ namespace TerraStorage.Content.UI.Elements
             var lockCbRect = new Rectangle(lockCbX, cbY, checkboxSize, checkboxSize);
             _lockCheckRect = lockCbRect;
             bool lockHover = lockCbRect.Contains(Main.MouseScreen.ToPoint());
-            Color lockBg = lockHover ? new Color(83, 104, 181)
-                         : _lockRecipe ? new Color(80, 130, 60)
-                         : new Color(53, 74, 141);
-            Utils.DrawInvBG(spriteBatch, lockCbRect, lockBg);
+            UIControls.CheckboxBox(spriteBatch, lockCbX, cbY + checkboxSize / 2f, checkboxSize, _lockRecipe, lockHover);
             if (lockHover)
             {
                 Main.LocalPlayer.mouseInterface = true;
