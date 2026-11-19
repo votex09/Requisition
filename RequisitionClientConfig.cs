@@ -50,6 +50,9 @@ namespace TerraStorage
         [DefaultValue(true)]
         public bool EnableSellDuplicatesTab { get; set; }
 
+        [DefaultValue(true)]
+        public bool EnableRemoteTooltips { get; set; }
+
         [Header("CraftingTree")]
 
         [DefaultValue(1.0f)]
