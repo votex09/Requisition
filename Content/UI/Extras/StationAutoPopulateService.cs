@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using TerraStorage.Common;
@@ -37,6 +38,11 @@ namespace TerraStorage.Content.UI.Extras
                 return 0;
 
             var diskIds = FindCarriedNetwork();
+            // No carried Remote Terminal (or its network is empty): fall back to the network of the
+            // Crafting Terminal nearest the Core. The Core sits in the world beside its base, so this
+            // is the intuitive source; it matches the Remote-Terminal convention rather than replacing it.
+            if (diskIds == null || diskIds.Count == 0)
+                diskIds = FindNearestTerminalNetwork(core);
             if (diskIds == null || diskIds.Count == 0)
                 return 0;
 
@@ -129,6 +135,41 @@ namespace TerraStorage.Content.UI.Extras
                     return ids;
             }
             return null;
+        }
+
+        // The network of the Crafting Terminal nearest the Core, within the usual network radius, or
+        // null. Used when no bound Remote Terminal is carried: the Core is placed in the world beside
+        // its base, so the nearest Terminal is the network the player is standing at. Same radius and
+        // distance metric as StorageNetwork.HasTerminalNearby.
+        private static List<System.Guid> FindNearestTerminalNetwork(CraftingCoreEntity core)
+        {
+            if (core == null)
+                return null;
+
+            int cx = core.Position.X;
+            int cy = core.Position.Y;
+            int radiusSq = StorageNetwork.SearchRadius * StorageNetwork.SearchRadius;
+
+            TerminalEntity nearest = null;
+            int bestDistSq = int.MaxValue;
+            foreach (var kvp in TileEntity.ByID)
+            {
+                if (kvp.Value is not TerminalEntity terminal)
+                    continue;
+                int dx = cx - terminal.Position.X;
+                int dy = cy - terminal.Position.Y;
+                int distSq = dx * dx + dy * dy;
+                if (distSq <= radiusSq && distSq < bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    nearest = terminal;
+                }
+            }
+
+            if (nearest == null)
+                return null;
+
+            return StorageNetwork.GetAllConnectedDiskIds(nearest.Position);
         }
 
         private static int FirstEmptySlot(CraftingCoreEntity core)
