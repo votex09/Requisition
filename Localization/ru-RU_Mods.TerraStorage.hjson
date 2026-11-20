@@ -147,6 +147,11 @@ Configs: {
 			// Label: Research Duplication Disk
 			// Tooltip: Allows a Research Disk (crafted separately) to unlock a Research tab in the Terminal, listing your Journey Mode researched items and spawning unlimited copies. Needs a Journey Mode world and single-player. Off by default
 		}
+
+		EnableResearchCrafting: {
+			// Label: Research as Free Ingredients
+			// Tooltip: In the Crafting tab, Journey Mode researched items count as unlimited ingredients, so recipes needing them craft without physical stock. Needs Research Duplication, Journey Mode and single-player. Off by default
+		}
 	}
 
 	RequisitionClientConfig: {
@@ -271,9 +276,9 @@ UI: {
 	Research: {
 		// SearchHint: Search researched items
 		// Count: "{0} item(s) - researched: click to spawn; greyed: click to research from storage"
-		// Progress: "Research progress: {0} / {1}"
-		// NotEnough: "Not enough {0} in storage to finish researching it"
-		// Researched: "Researched {0}"
+		// Progress: Research progress: {0} / {1}
+		// NotEnough: Not enough {0} in storage to finish researching it
+		// Researched: Researched {0}
 		// CondJourney: Only in Journey Mode
 		// CondEnabled: Only with Research Duplication enabled
 	}

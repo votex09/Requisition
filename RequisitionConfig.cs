@@ -58,5 +58,12 @@ namespace TerraStorage
         // Mode world and single-player before the tab appears (see ResearchRule.TabVisible).
         [DefaultValue(false)]
         public bool EnableResearchDuplication { get; set; }
+
+        // Journey Mode research-as-free-ingredients: the Crafting tab treats researched items as
+        // unlimited ingredients, spawning them to cover a shortfall instead of requiring physical
+        // stock. Needs EnableResearchDuplication, Journey Mode and single-player to take effect. Off
+        // by default (it changes core crafting and can spawn items from nothing).
+        [DefaultValue(false)]
+        public bool EnableResearchCrafting { get; set; }
     }
 }

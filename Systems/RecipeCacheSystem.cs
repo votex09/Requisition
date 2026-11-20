@@ -1,7 +1,11 @@
+using System;
 using System.Collections.Generic;
 using Terraria;
+using Terraria.GameContent.Creative;
 using Terraria.ID;
 using Terraria.ModLoader;
+using TerraStorage;
+using TerraStorage.Helpers;
 
 namespace TerraStorage.Systems
 {
@@ -15,6 +19,33 @@ namespace TerraStorage.Systems
         public Dictionary<int, List<Recipe>> RecipesByResult { get; private set; } = new();
 
         public static RecipeCacheSystem Instance => ModContent.GetInstance<RecipeCacheSystem>();
+
+        // Journey Mode research-as-free-ingredients. The hook is installed once and self-gates on
+        // every call, so toggling the config or changing mode takes effect live. It returns null
+        // (=> no change to crafting) unless the flag is on, the world is Journey Mode, and we are
+        // not a multiplayer client (research state is local-only, so MP would desync).
+        public override void Load()
+        {
+            RecipeResolver.ResearchedItemTypes = ResearchedTypesForCrafting;
+        }
+
+        public override void Unload()
+        {
+            RecipeResolver.ResearchedItemTypes = null;
+        }
+
+        private static HashSet<int> ResearchedTypesForCrafting()
+        {
+            var cfg = RequisitionConfig.Instance;
+            if (cfg == null || !cfg.EnableResearchCrafting || !cfg.EnableResearchDuplication)
+                return null;
+            if (!Main.GameModeInfo.IsJourneyMode || Main.netMode == NetmodeID.MultiplayerClient)
+                return null;
+
+            var list = new List<int>();
+            Main.LocalPlayer.creativeTracker.ItemSacrifices.FillListOfItemsThatCanBeObtainedInfinitely(list);
+            return new HashSet<int>(list);
+        }
 
         public override void PostAddRecipes()
         {
