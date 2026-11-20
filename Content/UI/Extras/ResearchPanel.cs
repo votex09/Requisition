@@ -36,6 +36,8 @@ namespace TerraStorage.Content.UI.Extras
 
         private const float CellSize = 48f;
         private const float SearchHeight = 30f;
+        private const float GridTopGap = 6f;     // gap between the search bar and the grid
+        private const float FooterGap = 30f;     // reserved at the bottom, clear of the Terminal footer
         private float _scrollPixels;
         private Rectangle _gridRect;
         private int _columns = 1;
@@ -53,13 +55,17 @@ namespace TerraStorage.Content.UI.Extras
             _search.Height.Set(SearchHeight, 0f);
             _search.Left.Set(0, 0f);
             _search.Top.Set(0, 0f);
-            _search.SetPlaceholder(Language.GetTextValue("Mods.TerraStorage.UI.Research.SearchHint"));
+            // Leave the default placeholder ("Search...  #tooltip  @mod") so it matches the Storage
+            // tab and shows the working search modes. (A custom one set here rendered as a raw l10n
+            // key because the tab is built lazily before that key is guaranteed resolved.)
             _search.OnTextChanged += t => { _query = t ?? ""; ApplyFilter(); };
             Append(_search);
 
             _scrollbar = new UIScrollbar();
-            _scrollbar.Height.Set(0, 1f);
-            _scrollbar.Top.Set(SearchHeight + 4, 0f);
+            // Match the Storage tab: the bar spans the grid only, stopping short of the footer so it
+            // never runs past the window edge over the "x / y slots" line.
+            _scrollbar.Height.Set(-(SearchHeight + GridTopGap + FooterGap), 1f);
+            _scrollbar.Top.Set(SearchHeight + GridTopGap, 0f);
             _scrollbar.Left.Set(-18, 1f);
             Append(_scrollbar);
 
@@ -198,21 +204,21 @@ namespace TerraStorage.Content.UI.Extras
             var d = GetInnerDimensions();
             float x = d.X, y = d.Y + 6f;
 
-            // Grid geometry (below the search bar).
-            float gridTop = y + SearchHeight + 6f;
+            // Grid spans from just below the search bar to clear of the footer (matches the Storage
+            // tab's content area), so cells never overlap the count line or run past the window edge.
+            float gridTop = y + SearchHeight + GridTopGap;
+            float gridBottom = d.Y + d.Height - FooterGap;
             _columns = Math.Max(1, (int)((d.Width - 20f) / CellSize));
-            _gridRect = new Rectangle((int)x, (int)gridTop, (int)(_columns * CellSize), (int)(d.Y + d.Height - gridTop));
+            _gridRect = new Rectangle((int)x, (int)gridTop, (int)(_columns * CellSize), (int)Math.Max(0, gridBottom - gridTop));
 
             int rows = (_shown.Count + _columns - 1) / _columns;
             int visible = Math.Max(1, _gridRect.Height / (int)CellSize);
             float maxScroll = Math.Max(0, (rows - visible) * CellSize);
             _scrollPixels = Math.Clamp(_scrollPixels, 0, maxScroll);
 
-            // Count line sits in the gap between search bar and grid.
-            string label = Language.GetTextValue("Mods.TerraStorage.UI.Research.Count", _shown.Count);
-            Utils.DrawBorderString(sb, label, new Vector2(x, y + SearchHeight - 2), Color.LightGray, 0.7f);
-
             Point mouse = Main.MouseScreen.ToPoint();
+            bool hovered = false;
+            int hoveredType = 0;
             int firstRow = (int)(_scrollPixels / CellSize);
             int lastRow = firstRow + visible + 1;
 
@@ -228,19 +234,37 @@ namespace TerraStorage.Content.UI.Extras
                     float cy = gridTop + row * CellSize - _scrollPixels;
                     var cell = new Rectangle((int)cx, (int)cy, (int)CellSize - 2, (int)CellSize - 2);
 
+                    // Skip cells scrolled outside the grid rect so they don't paint over the search bar.
+                    if (cell.Bottom < gridTop || cell.Top > gridBottom)
+                        continue;
+
                     bool hover = cell.Contains(mouse);
                     UIDrawHelpers.DrawSolidRect(sb, cell, hover ? UIControls.BoxHover : UIControls.BoxOff);
                     UIDrawHelpers.DrawItemInCell(sb, _shown[index], 1, cell);
 
                     if (hover)
                     {
-                        Main.LocalPlayer.mouseInterface = true;
-                        var tip = new Item();
-                        tip.SetDefaults(_shown[index]);
-                        Main.HoverItem = tip;
+                        hovered = true;
+                        hoveredType = _shown[index];
                     }
                 }
             }
+
+            // Tooltip: point Terraria at a fresh clone (its tooltip code mutates HoverItem) and set
+            // hoverItemName, exactly like the Storage grid - without the name line no tooltip shows.
+            if (hovered)
+            {
+                Main.LocalPlayer.mouseInterface = true;
+                var tip = new Item();
+                tip.SetDefaults(hoveredType);
+                Main.HoverItem = tip.Clone();
+                Main.hoverItemName = tip.AffixName();
+            }
+
+            // Count / help line sits in the footer strip, right-aligned like the Storage tab's status.
+            string label = Language.GetTextValue("Mods.TerraStorage.UI.Research.Count", _shown.Count);
+            var ls = FontAssets.MouseText.Value.MeasureString(label) * 0.7f;
+            Utils.DrawBorderString(sb, label, new Vector2(d.X + d.Width - ls.X, d.Y + d.Height - 16), Color.LightGray, 0.7f);
         }
     }
 }
