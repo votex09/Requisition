@@ -179,6 +179,7 @@ UI: {
 		PlaceBlankDisk: Place a blank disk of matching tier to restore it:
 		NeedReplacementDisk: Place a blank replacement disk in the slot.
 		TierMismatch: Disk must be {0} tier to match.
+		ReplacementNotEmpty: The replacement disk must be blank (empty).
 		DiskRestored: Disk restored! Check your inventory.
 	}
 

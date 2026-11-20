@@ -163,6 +163,14 @@ namespace TerraStorage.Content.UI
                 _statusText.SetText($"[c/FF8888:{Language.GetText("Mods.TerraStorage.UI.DiskRecovery.TierMismatch").Format(_selectedDisk.Tier.GetName())}]");
                 return;
             }
+            // The replacement must be blank. Recovery remaps the lost disk's data onto a new GUID and
+            // hands it to this item; if the item already owned a disk, that disk's data would be
+            // orphaned under a GUID nothing points at any more.
+            if (!DiskRecoveryRule.ReplacementMayReceive(repDisk.DiskId))
+            {
+                _statusText.SetText($"[c/FF8888:{Language.GetTextValue("Mods.TerraStorage.UI.DiskRecovery.ReplacementNotEmpty")}]");
+                return;
+            }
 
             var newId = Guid.NewGuid();
 

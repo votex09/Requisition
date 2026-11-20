@@ -84,6 +84,7 @@ namespace TerraStorage.Tests
             DenialReasonsSurviveTheWire();
             WireCountBoundsTests();
             DiskClaimTests();
+            DiskRecoveryRuleTests();
             TerminalReachIsOneRule();
             DiskAccessRules();
             AuthorizationIsWiredIntoTheHandlers();
@@ -4160,6 +4161,19 @@ namespace TerraStorage.Tests
                 "DC-06 archived items restore onto a GUID the world does not know");
             IsFalse(DiskClaim.MayRestoreArchivedItems(worldAlreadyHasDisk: true),
                 "DC-07 restoring never overwrites a disk that already exists");
+        }
+
+        private static void DiskRecoveryRuleTests()
+        {
+            Section("DiskRecoveryRule - the replacement disk must be blank");
+
+            // Recovery remaps the lost disk's data onto a fresh GUID and hands it to the replacement
+            // item. A replacement that already owns a disk would strand that disk's data under a GUID
+            // nothing points at - a phantom disk - so only a blank (GUID-less) disk may receive.
+            IsTrue(DiskRecoveryRule.ReplacementMayReceive(Guid.Empty),
+                "DR-01 a blank (GUID-less) replacement may receive the recovered data");
+            IsFalse(DiskRecoveryRule.ReplacementMayReceive(Guid.NewGuid()),
+                "DR-02 a replacement that already owns a disk is refused");
         }
 
         // ---- Within one disk, a state boundary ends the draw ----

@@ -31,6 +31,8 @@
     <Compile Include="..\Common\WireCount.cs" />
     <!-- Whether the sender of a packet may name a particular disk GUID. -->
     <Compile Include="..\Common\DiskClaim.cs" />
+    <!-- Whether a disk-recovery replacement disk is blank enough to receive the recovered data. -->
+    <Compile Include="..\Common\DiskRecoveryRule.cs" />
     <!-- How close a player has to be to a block to operate it - one origin, not the UI's and the
          server's disagreeing by the 1.5 tiles between a block's corner and its centre. -->
     <Compile Include="..\Common\TerminalReach.cs" />
