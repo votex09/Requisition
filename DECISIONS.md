@@ -34,6 +34,21 @@ add-on. No prior design call existed, so these are mine - Ky should review befor
    tooltip. Clicking a greyed item finishes its research using copies pulled from the storage network
    (Ky: source = storage network; list = partially-researched + anything in storage). Extraction is
    refund-on-mismatch so no item is lost. Arithmetic is the tested `Common/ResearchProgressRule`.
+8. **Researched items as free crafting ingredients** (Ky's call): the Crafting tab treats Journey Mode
+   researched items as unlimited ingredients, so a recipe needing a researched item crafts without
+   physical stock. My implementation calls, for Ky to review:
+   - A separate flag `EnableResearchCrafting` (default OFF), and it also requires
+     `EnableResearchDuplication`, Journey Mode and single-player (research state is local-only, so MP
+     would desync). Gated via the self-gating `RecipeResolver.ResearchedItemTypes` hook (null = no
+     change), installed in `RecipeCacheSystem.Load`.
+   - Feasibility: `GetAvailableItems` inflates researched types to a huge count so recipes read as
+     craftable. Consumption: `WorldCraftingStorage.ExtractStacks` spawns the shortfall on demand.
+   - **Duplication guard**: a synthesised unit is not the player's, so an aborted craft must not refund
+     it into storage. `ICraftingStorage.SynthesizedHandles()` (empty by default) lets `RefundLedger`
+     withhold those handles in full. Covered by tests RW-01..06 (abort leaves none; success consumes it).
+   - **Known gap**: the Crafting tab's ingredient *display* still counts physical stock only, so a
+     researched ingredient may show as missing/red even though the craft succeeds. Not yet wired; flag
+     to Ky whether to reconcile the display.
 
 ## P5 — Crafting-Core auto-populate integration (2026-11-20)
 
