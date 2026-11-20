@@ -268,31 +268,11 @@ namespace TerraStorage.Content.UI
                 _extrasPanel.OnInitialize();
             }
 
-            // Research tab (Journey Mode duplication via a Research Disk). Built when the server flag
-            // is on; shown/hidden live in Update() because it also needs Journey Mode + a disk + SP.
+            // Research tab (Journey Mode duplication via a Research Disk). Built lazily in Update()
+            // rather than here, because this UI initialises once at mod load - building it here would
+            // mean the config flag only took effect after a full reload. See EnsureResearchTab().
             if (RequisitionConfig.Instance?.EnableResearchDuplication == true)
-            {
-                float researchLeft = _extrasTab != null ? 458f : 346f;
-                _tabsRowWidth = researchLeft + 105f;
-                _researchTab = new TSTab("Research");
-                _researchTab.Width.Set(105, 0f);
-                _researchTab.Height.Set(TabsHeight, 0f);
-                _researchTab.Left.Set(researchLeft, 0f);
-                _researchTab.Top.Set(TabsY, 0f);
-                _researchTab.OnLeftClick += (evt, el) => SwitchTab(ActiveTab.Research);
-                _mainPanel.Append(_researchTab);
-                _researchTabAttached = true;
-
-                float researchHeight = _panelHeight - DisksContentY - 30f;
-                _researchPanel = new ResearchPanel(
-                    () => _terminal != null && _terminal.HasResearchDisk(),
-                    () => _sawPressSinceOpen);
-                _researchPanel.Width.Set(-20, 1f);
-                _researchPanel.Height.Set(researchHeight, 0f);
-                _researchPanel.Left.Set(10, 0f);
-                _researchPanel.Top.Set(DisksContentY, 0f);
-                _researchPanel.OnInitialize();
-            }
+                EnsureResearchTab();
 
             // Search bar
             _searchBar = new StorageSearchBar();
@@ -395,6 +375,37 @@ namespace TerraStorage.Content.UI
 
             UpdateTabVisuals();
             RecalculateColumns();
+        }
+
+        // Builds the Research tab + panel on first need. Called from OnInitialize when the flag is
+        // already on at load, and from Update() when the flag is toggled on mid-session (the UI is
+        // built once at mod load, so without this the tab would need a reload to appear).
+        private void EnsureResearchTab()
+        {
+            if (_researchTab != null)
+                return;
+
+            float researchLeft = _extrasTab != null ? 458f : 346f;
+            _tabsRowWidth = researchLeft + 105f;
+            _researchTab = new TSTab("Research");
+            _researchTab.Width.Set(105, 0f);
+            _researchTab.Height.Set(TabsHeight, 0f);
+            _researchTab.Left.Set(researchLeft, 0f);
+            _researchTab.Top.Set(TabsY, 0f);
+            _researchTab.OnLeftClick += (evt, el) => SwitchTab(ActiveTab.Research);
+
+            float researchHeight = _panelHeight - DisksContentY - 30f;
+            _researchPanel = new ResearchPanel(
+                () => _terminal != null && _terminal.HasResearchDisk(),
+                () => _sawPressSinceOpen);
+            _researchPanel.Width.Set(-20, 1f);
+            _researchPanel.Height.Set(researchHeight, 0f);
+            _researchPanel.Left.Set(10, 0f);
+            _researchPanel.Top.Set(DisksContentY, 0f);
+
+            // The panel is built after the framework's OnInitialize pass, so initialise it by hand;
+            // the tab is attached by the Update() gate only when the Journey Mode + disk + SP gates hold.
+            _researchPanel.OnInitialize();
         }
 
         // Switches between the Storage and Crafting tabs, swapping the content-area
@@ -979,22 +990,26 @@ namespace TerraStorage.Content.UI
             if (CraftingTree.CraftingTreeState.PendingRecipeSelection != null && _activeTab != ActiveTab.Crafting)
                 SwitchTab(ActiveTab.Crafting);
 
-            // Live-gate the Research tab: it exists (flag on) but only shows while Journey Mode + a
-            // research disk + single-player all hold. UIElement has no Visible in this tML, so show/hide
-            // by attaching/detaching the tab. If the gates lapse while it is open, fall back to Storage.
+            // Live-gate the Research tab. The flag can be toggled after load, so build the tab on
+            // demand; then show it only while Journey Mode + a research disk + single-player all hold.
+            // UIElement has no Visible in this tML, so show/hide by attaching/detaching the tab. If the
+            // gates lapse while it is open, fall back to Storage.
+            if (RequisitionConfig.Instance?.EnableResearchDuplication == true)
+                EnsureResearchTab();
+
             if (_researchTab != null)
             {
-                bool show = ResearchRule.TabVisible(
+                bool gatesHold = ResearchRule.TabVisible(
                     true,
                     Main.GameModeInfo.IsJourneyMode,
                     _terminal != null && _terminal.HasResearchDisk(),
                     Main.netMode != NetmodeID.MultiplayerClient);
-                if (show && !_researchTabAttached)
+                if (gatesHold && !_researchTabAttached)
                 {
                     _mainPanel.Append(_researchTab);
                     _researchTabAttached = true;
                 }
-                else if (!show && _researchTabAttached)
+                else if (!gatesHold && _researchTabAttached)
                 {
                     _mainPanel.RemoveChild(_researchTab);
                     _researchTabAttached = false;
