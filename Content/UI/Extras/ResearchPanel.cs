@@ -241,9 +241,9 @@ namespace TerraStorage.Content.UI.Extras
                     bool hover = cell.Contains(mouse);
                     // Vanilla inventory-slot background (the same texture the Storage grid uses), so
                     // the cells match vanilla and follow the active texture pack like the rest of the UI.
-                    Utils.DrawInvBG(sb, cell, new Color(63, 82, 151) * 0.4f);
-                    if (hover)
-                        UIDrawHelpers.DrawSolidRect(sb, cell, UIControls.BoxHover * 0.35f);
+                    // Hover brightens the SAME rounded texture (not a flat square overlay), so the
+                    // highlight keeps the slot's squircle shape instead of a sharp-cornered box.
+                    Utils.DrawInvBG(sb, cell, hover ? new Color(90, 115, 205) * 0.6f : new Color(63, 82, 151) * 0.4f);
                     UIDrawHelpers.DrawItemInCell(sb, _shown[index], 1, cell);
 
                     if (hover)
