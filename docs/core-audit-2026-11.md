@@ -51,10 +51,18 @@ before it lands.
 - `Content/UI/DriveBayUIState.cs` — disk insert/eject; MP routes through the server. The
   shift-click partial-fill branch is dead code (disks are `maxStack = 1`).
 - `Systems/BackupSystem.cs` — rotation order correct (high→low), unload flushes pending.
-- `Content/UI/TerminalUIState.cs` — deposit/withdraw paths (cursor, deposit-all, shift-drag).
+- `Content/UI/TerminalUIState.cs` — deposit (cursor / deposit-all / shift-drag) and withdraw
+  (left / shift / right). Shift-withdraw re-inserts on a full inventory; right-click re-inserts
+  cursor overflow; every MP path delegates to the server (which owns the refund).
+- `Content/UI/Elements/UICraftingPanel.cs` — `TakeFromStorage`, `ExecuteCraft`, click handlers.
+  SP pre-checks room before consuming; MP sends a craft request; `ExecutePlan` owns atomicity.
+  Click handlers are selection/toggle only.
+- `Content/UI/CraftingTree/CraftingTreeState.cs` — display/navigation only; every `new Item()`
+  is a tooltip/hover temp; no inventory or storage mutation.
+- `Content/UI/Encyclopedia/EncyclopediaState.cs` — read-only source display (drops/shops/
+  shimmer/crafters); no inventory or storage mutation.
 
-## Still to audit
-- `Content/UI/Elements/UICraftingPanel.cs` (2682)
-- `Content/UI/CraftingTree/CraftingTreeState.cs` (1893)
-- `Content/UI/Encyclopedia/EncyclopediaState.cs` (1893)
-- Rest of `Content/UI/TerminalUIState.cs` (tab/state machine)
+## Summary
+One real defect found (F1, fixed). The core UI/state layer is well-protected by the 2026-08
+audits: every item-moving path either delegates to the server (which refunds on refusal) or
+re-inserts on failure. F2 and F3 are low-priority hardening, not defects.
