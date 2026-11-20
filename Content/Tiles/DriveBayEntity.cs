@@ -119,7 +119,9 @@ namespace TerraStorage.Content.Tiles
                 }
                 if (!connected || DiskSlots[i].ModItem is not StorageDiskBase disk)
                 {
-                    SlotDisplayState[i] = 1; // offline
+                    // A connected Research Disk has no fill to show, but it is working: light it like
+                    // an active disk rather than leaving it "offline". Anything else offline.
+                    SlotDisplayState[i] = (byte)(connected && DiskSlots[i].ModItem is ResearchDisk ? 2 : 1);
                     continue;
                 }
                 var data = sys?.GetDiskData(disk.DiskId);
@@ -196,9 +198,33 @@ namespace TerraStorage.Content.Tiles
         // resolved before anything is registered, because the caller that syncs this over the network
         // tells every client the slot's contents afterwards, and a half-completed insert there costs
         // the sender their disk.
+        // A slot accepts a real storage disk or a Research Disk. The research disk is not a
+        // StorageDiskBase - it stores nothing and needs no GUID - but it lives in a disk slot because
+        // that is where disks go, and its presence in the network is what unlocks the Terminal's
+        // Research tab.
+        public static bool IsInsertable(Item item)
+            => item != null && !item.IsAir &&
+               (item.ModItem is StorageDiskBase || item.ModItem is ResearchDisk);
+
         public bool InsertDisk(Item diskItem, int slot = -1)
         {
-            if (diskItem == null || diskItem.IsAir || diskItem.ModItem is not StorageDiskBase disk)
+            if (diskItem == null || diskItem.IsAir)
+                return false;
+
+            // A Research Disk is a tab-unlocking key, not a store: it takes a slot but is never
+            // registered in world storage and never gets a GUID.
+            if (diskItem.ModItem is ResearchDisk)
+            {
+                InitializeSlots();
+                int researchSlot = FindInsertionSlot(slot);
+                if (researchSlot < 0)
+                    return false;
+                DiskSlots[researchSlot] = diskItem.Clone();
+                RefreshVisualState(IsConnected);
+                return true;
+            }
+
+            if (diskItem.ModItem is not StorageDiskBase disk)
                 return false;
 
             // Archived disks cannot be inserted — they must be unarchived first (middle-click).

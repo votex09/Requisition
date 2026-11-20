@@ -98,6 +98,7 @@ namespace TerraStorage.Tests
             SellValueHonoursTheConfiguredRate();
             DuplicateSellSelectionRespectsModeAndKeepCount();
             StationAutoPopulateCoversTheMostMissingStations();
+            ResearchDiskGatesAndSpawnAmounts();
 
             Console.WriteLine($"\n=== {_pass} passed, {_fail} failed ===");
             if (_fail > 0)
@@ -2605,6 +2606,7 @@ namespace TerraStorage.Tests
                 "Content/UI/Elements/UISortBar.cs",
                 "Content/UI/Encyclopedia/EncyclopediaState.cs",
                 "Content/UI/Extras/ExtrasPanel.cs",
+                "Content/UI/Extras/ResearchPanel.cs",
                 "Content/UI/FavoritedRecipesPanelSystem.cs",
                 "Content/UI/TerminalUIState.cs",
                 "Content/UI/UIControls.cs",
@@ -4663,6 +4665,31 @@ namespace TerraStorage.Tests
             Eq(Plan(0, new[] { 1 }, (900, new[] { 1 }, 0, 0)), "", "AP-09 no free slots inserts nothing");
             Eq(Plan(4, new int[0], (900, new[] { 1 }, 0, 0)), "", "AP-10 nothing missing inserts nothing");
             Eq(Plan(4, new[] { 1 }), "", "AP-11 no candidates inserts nothing");
+        }
+
+        private static void ResearchDiskGatesAndSpawnAmounts()
+        {
+            // TabVisible: every gate must hold. The four args are (featureEnabled, journeyMode,
+            // hasResearchDisk, singlePlayer).
+            IsTrue(ResearchRule.TabVisible(true, true, true, true), "RD-01 all gates on -> tab shows");
+            IsFalse(ResearchRule.TabVisible(false, true, true, true), "RD-02 feature flag off -> hidden");
+            IsFalse(ResearchRule.TabVisible(true, false, true, true), "RD-03 not Journey Mode -> hidden");
+            IsFalse(ResearchRule.TabVisible(true, true, false, true), "RD-04 no research disk -> hidden");
+            IsFalse(ResearchRule.TabVisible(true, true, true, false), "RD-05 multiplayer -> hidden");
+            IsFalse(ResearchRule.TabVisible(false, false, false, false), "RD-06 all gates off -> hidden");
+
+            // CanDuplicate: only fully-researched items.
+            IsTrue(ResearchRule.CanDuplicate(true), "RD-07 a researched item can be duplicated");
+            IsFalse(ResearchRule.CanDuplicate(false), "RD-08 an unresearched item cannot");
+
+            // StackToSpawn: capped at the item's own max stack.
+            Eq(ResearchRule.StackToSpawn(1, 999), 1, "RD-09 a single click spawns one");
+            Eq(ResearchRule.StackToSpawn(999, 999), 999, "RD-10 a full-stack request on a stackable");
+            Eq(ResearchRule.StackToSpawn(999, 1), 1, "RD-11 a full-stack request on a maxStack 1 item caps at 1");
+            Eq(ResearchRule.StackToSpawn(50, 99), 50, "RD-12 a request under the cap is honoured");
+            Eq(ResearchRule.StackToSpawn(0, 999), 0, "RD-13 a zero request spawns nothing");
+            Eq(ResearchRule.StackToSpawn(-5, 999), 0, "RD-14 a negative request spawns nothing");
+            Eq(ResearchRule.StackToSpawn(1, 0), 0, "RD-15 a zero max stack spawns nothing");
         }
 
         private static void Check(bool cond, string name)

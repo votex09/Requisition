@@ -180,7 +180,7 @@ namespace TerraStorage.Content.UI
 
                 if (cursorItem != null && !cursorItem.IsAir)
                 {
-                    if (cursorItem.ModItem is StorageDiskBase && _entity.DiskSlots[i].IsAir)
+                    if (DriveBayEntity.IsInsertable(cursorItem) && _entity.DiskSlots[i].IsAir)
                     {
                         if (!_entity.InsertDisk(cursorItem, i))
                             return;

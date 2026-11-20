@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.DataStructures;
 using Terraria.ModLoader;
 using Terraria.ObjectData;
+using TerraStorage.Content.Items;
 using TerraStorage.Content.UI;
 using TerraStorage.Common;
 using TerraStorage.Helpers;
@@ -39,6 +40,24 @@ namespace TerraStorage.Content.Tiles
         public List<Guid> GetConnectedDiskIds()
         {
             return StorageNetwork.GetAllConnectedDiskIds(Position);
+        }
+
+        // Whether a Research Disk is inserted in any Drive Bay connected to this Terminal. Scans the
+        // bays' slots directly (rather than the disk-GUID list, which only carries StorageDiskBase).
+        // Gates the Research tab alongside the config flag and Journey Mode check.
+        public bool HasResearchDisk()
+        {
+            foreach (var bay in StorageNetwork.FindConnectedDriveBays(Position))
+            {
+                bay.EnsureSlotsInitialized();
+                for (int i = 0; i < DriveBayEntity.DiskSlotCount; i++)
+                {
+                    var slot = bay.DiskSlots[i];
+                    if (slot != null && !slot.IsAir && slot.ModItem is ResearchDisk)
+                        return true;
+                }
+            }
+            return false;
         }
 
         // Get both stations and conditions in a single tile-entity scan.

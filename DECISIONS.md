@@ -3,6 +3,33 @@
 Design calls made without a prior Ky decision, logged per the working rules. Ky can
 overrule any of these.
 
+## Research Disk — Journey Mode duplication (2026-11-20)
+
+Community request (via AudioForger, offered by FallenStar): a disk that reads the player's Journey
+Mode research and duplicates researched items from inside the Terminal, like Magic Storage's research
+add-on. No prior design call existed, so these are mine - Ky should review before release.
+
+1. **Form = a dedicated `ResearchDisk` item inserted in a Drive Bay**, not a config-only toggle. The
+   request said "a Disc", and a physical key matches the mod's existing grammar (disks go in bays).
+   It is *not* a `StorageDiskBase` - it stores nothing, gets no GUID/DiskData - so it cannot pollute
+   the disk pipeline; the bay just accepts it in a slot and the Terminal detects it (`HasResearchDisk`).
+2. **Gated four ways** (`ResearchRule.TabVisible`): a server config flag `EnableResearchDuplication`
+   (**default OFF** - it duplicates items from nothing), a Journey Mode world, a research disk in the
+   network, and **single-player only** (MP duplication must be server-authorised, which it is not yet).
+   Same SP-only stance as the other Extras that move items.
+3. **Research source = the vanilla Creative unlock tracker** (`player.creativeTracker.ItemSacrifices`),
+   because this tML targets Terraria 1.4.4.9 where research *is* the Creative sacrifice system - there
+   is no tML `PlayerResearch` type. `FillListOfItemsThatCanBeObtainedInfinitely` gives exactly the
+   fully-researched, duplicable set.
+4. **Recipe (needs Ky's eye):** craftable only in Journey Mode and only with the flag on, at the
+   Lunar Crafting Station, costing 1 Fragment of Solar + 1 Lunar Tablet Fragment + 10 Glass. Chosen so
+   it is a deliberate post-ML unlock, not free. Retune freely.
+5. **Texture is a placeholder** - `ResearchDisk.png` is a copy of the Tier-1 disk sprite. Needs real
+   art before release.
+6. **Interaction:** click = one to the cursor, Shift-click = a full stack to inventory, right-click =
+   one to inventory. Search reuses `ItemSearchHelper`. The list is built once per tab open, not per
+   frame.
+
 ## P5 — Crafting-Core auto-populate integration (2026-11-20)
 
 The addon's "fill stations" feature assumed a UI that had both the Crafting Core entity and a

@@ -134,6 +134,13 @@ Configs: {
 			Label: Unlock Chests From Storage
 			Tooltip: Open a locked chest with a key held in your storage network, as long as you carry a bound Remote Terminal. Single-player only
 		}
+
+		Headers.ResearchDuplication: Research Duplication
+
+		EnableResearchDuplication: {
+			Label: Research Duplication Disk
+			Tooltip: Allows a Research Disk (crafted separately) to unlock a Research tab in the Terminal, listing your Journey Mode researched items and spawning unlimited copies. Needs a Journey Mode world and single-player. Off by default
+		}
 	}
 
 	RequisitionClientConfig: {
@@ -253,6 +260,18 @@ UI: {
 		FillStations: Fill Stations from Storage
 		FillStationsDone: Added {0} crafting station(s) from storage
 		FillStationsNone: No missing crafting stations found in your carried network
+	}
+
+	Research: {
+		SearchHint: Search researched items
+		Count: "{0} researched item(s) - click to spawn one, Shift-click for a full stack"
+		CondJourney: Only in Journey Mode
+		CondEnabled: Only with Research Duplication enabled
+	}
+
+	ResearchDisk: {
+		Desc: "[c/66DDFF:Research Disk]"
+		Hint: Insert in a Drive Bay to unlock the Terminal's Research tab (Journey Mode, single-player)
 	}
 
 	DriveBay: {
