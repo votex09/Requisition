@@ -60,6 +60,12 @@ namespace TerraStorage.Content.UI.Extras
             if (free <= 0)
                 return 0;
 
+            // A higher-tier station satisfies a lower-tier recipe through the adjTile system (a Mythril
+            // Anvil counts as an Anvil), and the crafting resolver applies that when checking stations.
+            // Expand what the Core "has" the same way, so a tile already covered by an adjTile is not
+            // treated as missing and filled with a redundant lower-tier station.
+            AdjTileHelper.ExpandAll(have);
+
             var needed = RecipeStationTiles();
             var missing = new HashSet<int>();
             foreach (int t in needed)
@@ -79,9 +85,18 @@ namespace TerraStorage.Content.UI.Extras
                     Item item = stored.ToItem();
                     if (item == null || item.IsAir) continue;
                     if (item.createTile < TileID.Dirt) continue;
-                    if (!missing.Contains(item.createTile)) continue;
+
+                    // The tiles this item provides to the Core: its own createTile plus every adjTile
+                    // equivalent, so a Mythril Anvil counts as covering both Mythril Anvil and Anvil.
+                    var provided = new HashSet<int> { item.createTile };
+                    AdjTileHelper.ExpandAll(provided);
+
+                    bool coversMissing = false;
+                    foreach (int t in provided)
+                        if (missing.Contains(t)) { coversMissing = true; break; }
+                    if (!coversMissing) continue;
                     if (!seenType.Add(item.type)) continue;
-                    candidates.Add(new StationCandidate(item.type, new[] { item.createTile }, item.rare, item.value));
+                    candidates.Add(new StationCandidate(item.type, new List<int>(provided).ToArray(), item.rare, item.value));
                 }
             }
             if (candidates.Count == 0)
