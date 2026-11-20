@@ -51,7 +51,7 @@ namespace TerraStorage
         [DefaultValue(true)]
         public bool EnableNetworkKeyUnlock { get; set; }
 
-        [Header("Research Duplication")]
+        [Header("ResearchDuplication")]
 
         // Journey Mode research duplication via the Research Disk. Cheat-like (spawns items from
         // nothing), so it is off by default and, unlike the Utilities toggles, also needs a Journey
