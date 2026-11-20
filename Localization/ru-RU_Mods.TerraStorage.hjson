@@ -121,7 +121,7 @@ Configs: {
 		}
 
 		SellValuePercent: {
-			// Label: Sell Value
+			// Label: Sell Value (%)
 			// Tooltip: Share of an item's sell value paid when selling duplicates. Worthless items sell for nothing; at 100% you get full value
 		}
 
@@ -251,8 +251,8 @@ UI: {
 		Title: Ядро крафта — Модули станций
 		HelpText: Вставьте предметы станций (верстаки, наковальни и т.д.)
 		FillStations: Заполнить станции из хранилища
-		FillStationsDone: "Добавлено станций крафта из хранилища: {0}"
-		FillStationsNone: "В носимой сети не найдено недостающих станций крафта"
+		FillStationsDone: Добавлено станций крафта из хранилища: {0}
+		FillStationsNone: В носимой сети не найдено недостающих станций крафта
 	}
 
 	DriveBay: {
