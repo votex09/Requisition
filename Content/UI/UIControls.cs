@@ -25,15 +25,17 @@ namespace TerraStorage.Content.UI
         public static readonly Color BtnHover = new Color(90, 115, 205) * 0.95f;
 
         // The vanilla font's line box has extra space below the baseline, so a string centred by
-        // its measured height still sits a touch high against a box. Nudge down by a fraction of
-        // the line height (scales with font size) so the visible glyphs sit level with the box.
-        public const float CenterNudgeFrac = 0.3f;
+        // its measured height still sits a touch high against a box; nudge down by a fraction of
+        // the line height (scales with font size). A checkbox label aligning to a small circle
+        // wants more than text centred in a tall button/symbol cell, so they use different values.
+        public const float LabelNudgeFrac = 0.3f;   // checkbox label vs its circle
+        public const float ButtonNudgeFrac = 0.16f; // text in buttons, tabs, +/- cells, the number
 
         // Draws text horizontally left-aligned at x, vertically centred on centerY (nudged down).
         public static void CenteredText(SpriteBatch sb, float x, float centerY, string text, Color color, float scale)
         {
             var ts = FontAssets.MouseText.Value.MeasureString(text) * scale;
-            Utils.DrawBorderString(sb, text, new Vector2(x, centerY - ts.Y / 2f + ts.Y * CenterNudgeFrac), color, scale);
+            Utils.DrawBorderString(sb, text, new Vector2(x, centerY - ts.Y / 2f + ts.Y * LabelNudgeFrac), color, scale);
         }
 
         // Draws just a checkbox box centred vertically on <paramref name="centerY"/>. Returns the
@@ -71,7 +73,8 @@ namespace TerraStorage.Content.UI
             Utils.DrawInvBG(sb, rect, hover ? BtnHover : BtnNormal);
             var size = FontAssets.MouseText.Value.MeasureString(label) * scale;
             Utils.DrawBorderString(sb, label,
-                new Vector2(rect.X + (rect.Width - size.X) / 2f, rect.Y + (rect.Height - size.Y) / 2f),
+                new Vector2(rect.X + (rect.Width - size.X) / 2f,
+                            rect.Y + (rect.Height - size.Y) / 2f + size.Y * ButtonNudgeFrac),
                 Color.White, scale);
             if (hover)
                 Main.LocalPlayer.mouseInterface = true;
@@ -84,7 +87,8 @@ namespace TerraStorage.Content.UI
             Utils.DrawInvBG(sb, rect, hover ? BtnHover : BtnNormal);
             var size = FontAssets.MouseText.Value.MeasureString(label) * scale;
             Utils.DrawBorderString(sb, label,
-                new Vector2(rect.X + (rect.Width - size.X) / 2f, rect.Y + (rect.Height - size.Y) / 2f),
+                new Vector2(rect.X + (rect.Width - size.X) / 2f,
+                            rect.Y + (rect.Height - size.Y) / 2f + size.Y * ButtonNudgeFrac),
                 Color.White, scale);
             if (hover)
                 Main.LocalPlayer.mouseInterface = true;
