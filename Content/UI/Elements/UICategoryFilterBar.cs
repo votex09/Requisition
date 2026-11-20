@@ -355,7 +355,7 @@ namespace TerraStorage.Content.UI.Elements
         }
 
         // Vanilla fishing accessories/armor. The addon also scanned modded accessories by
-        // tooltip and recipe inheritance; that heuristic is deferred (see docs/extras-merge-plan).
+        // tooltip and recipe inheritance; that heuristic is deferred (not ported).
         private static readonly HashSet<int> _fishingAccessories = new()
         {
             ItemID.FishingBobber, ItemID.AnglerEarring, ItemID.HighTestFishingLine,
