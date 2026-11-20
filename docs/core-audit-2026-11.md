@@ -112,8 +112,94 @@ abort/conjure, MaterialConsumer) traced: the refund invariants hold - the 2026-0
   (stocked or craftable) without consuming, then consume. Or track shortfall-craft base
   consumption in the outer ledger so a later failure rolls it back too.
 
-### Section C — `StorageWorldSystem` insert/extract/defrag — *pending*
+### Section C — `StorageWorldSystem` insert/extract/defrag — **clean**
+`InsertItem`/`ExtractItem`/`ExtractItemWith*`/`Defragment`/`HasRoomFor`/`RemapDiskData`/
+`ArchiveDisk`/delta-sync snapshot scoping traced. Modification-tracking records only the
+disks an op touched; a disk changed outside the snapshot falls back to a full-disk sync
+(`needsFullSync`) rather than desyncing. Insertion-order counter and `StorageVersion`
+bumped before mutation so the new order is strictly greater. No new defect.
 
-### Section D — `DiskData` + `StoredItemStack` + `StackSelection`/`StackIdentity` — *pending*
+### Section D — `DiskData` + `StoredItemStack` + `StackSelection`/`StackIdentity` — **clean**
+`DiskData` insert/merge/extract + net codec: merge respects mod-state and uniqueness,
+`ExtractStoredStack` carries the `refuseIfLargerThan` guard, `ReadNet` bounds the stack
+count to tier capacity. `StoredItemStack`: identity caching, both-directions `StacksWith`
+CanStack, legacy/intermediate save-format migration, net codec. `StackSelection`:
+`PlanDonorMove` (whole-stack vs merge vs new-slot, unique-stack rules) and the pooled
+draw planner. `StackIdentity`: the `IsUnique`/`CarriesPerInstanceData` verdicts. No defect.
 
-### Section E — `NetworkHandler` packets + server authority — *pending*
+### Section E — `NetworkHandler` packets + server authority — **clean**
+All 2184 lines / every handler walked. Each is server-authoritative: names the block
+(Terminal/bay/core entity id) not a client-chosen disk GUID where it can; position/
+ownership-checks the sender (`SenderIsAtBlock` via shared `TerminalReach`, `SenderMayClaimDisk`
+via `DiskClaim`); refunds the item on every refusal (the client emptied its cursor/slot
+before sending); bounds every wire-controlled count (`WireCount`). Chunked disk packets
+re-check `totalChunks`/`chunkIndex`/dup-chunk before reassembly. `ApplyDeltaToDisk` is
+explicitly UI-display-only with the server's full state authoritative (by design). The
+F1 server guard is present. No new defect.
+
+---
+
+# Full sweep — every remaining logic path
+
+Walked the rest of the tree so no feature path is left untraced. Findings would continue
+the F-numbering; none surfaced beyond F4.
+
+### Pure-logic `Common/` rules — **clean**
+`DefragmentCore` (alias-guard via `ReferenceEquals`, descending donor iteration, index
+re-read guards, `CanMerge` re-asked per candidate), `MergeCandidateIndex` (key deliberately
+weaker than the merge rule — necessary not sufficient), `NetworkWithdrawal` (pooled/
+standalone drain, handle-limit, state-group folding), `DiskClaim` (empty-GUID-first,
+restore refuses an existing disk), `DiskAccess` (OR for terminal operate, AND for disk
+prune), `TerminalReach` (single shared range encoding), `DepositOutcome` (clamps, derived
+`Deposited`/`NeedsReturn`), `WireCount` (bounds before allocate), `DiskDelta` (server→
+client only), `PlainItemCache` (concurrent, read-only, prefix forced).
+
+### Connectivity + tile entities — **clean**
+`StorageNetwork` (radius scan, de-dup across bays, squared-distance). `DriveBayEntity`
+(`InsertDisk` resolves slot before registering — atomic; `RegisterInWorldStorage` mints a
+fresh GUID on collision and clears archived items only after a successful restore).
+`CraftingCoreEntity` (`InsertStation`/`RemoveStation` bound-check, `DropStations` server/
+SP-only). `TerminalEntity` (thin bridge). Tiles `DriveBayLarge`/`CraftingCoreLarge`/
+`Terminal`/`DriveBayLegacy`/`CraftingCoreLegacy` (`CanKillTile` blocks player-break while
+occupied; `KillMultiTile` drops contents for non-player destruction, server/SP-only).
+`SupportProtectionGlobalTile` (`RestsOn` confirms the footprint). `AdjTileHelper`
+(recursive adjTile with cycle guard).
+
+### Item + player classes — **clean**
+`StorageDiskBase` (`CanStack` refuses pooling registered disks; `Clone` deep-copies
+archived stacks incl. `FullItemTag`; `NetReceive` bounds count via `WireCount`).
+`DiskArchivePlayer` (MP archive defers to server, waits for `ArchiveDiskResult`;
+unarchive has no world side effects). `RemoteTerminalPlayer`/`RemoteTerminal` (binds by
+stable tile position, legacy-ID migration). `ConditionGlobalItem`/`StorageCountTooltip`
+(tooltip-only). `DemonAltarItem`/`CrimsonAltarItem`/placeable items/tier disks (trivial
+definitions). `DiskRecipes`/`TileRecipes` (recipe registration; the two Remote Terminal
+recipes are mutually exclusive on `EasierRemoteTerminal`).
+
+### UI systems + interaction surfaces — **clean**
+`RequisitionUISystem`/`RequisitionWindows`/`WindowStackCore`/`UIClickBlocker` (top-first
+update with click suppression, own frame counter, gesture-stable z-order). `TerminalUIState`
+/`DriveBayUISystem`/`CraftingCoreUISystem` (range close via shared `TerminalReach`; the
+Crafting Core panel's own `Vector2.Distance ≤ 15` is mathematically identical to the
+server's `TerminalReach`, so no refusal band). `UIItemGrid`/`UIDiskPanel` (view + click
+events; `UIDiskPanel.TryUpgrade` SP path is the F4 seam, MP defers to the server).
+`CraftingCoreUIState` (MP defers to server — no client-side take that could dupe; SP
+partial-fill conserves items). `DepositGate` (pure predicate). `FavoritedRecipesPanelSystem`
+/`UIFavoritedRecipesPanel` (bounds-checks recipe indices on rebuild and alt-click,
+suppresses off-panel hit-rects — F3's index storage handled defensively). `QuickStackSystem`
+(SP sets `stack=leftover`, MP defers to server). `AndroLibCompat` (MP deposit defers to
+server, refunds via the audited path; SP keeps leftover). `EncyclopediaSystem`/
+`EncyclopediaItemData`/`CraftingTreeSystem`/`CraftingTreeNode` (read-only / navigation).
+`PanelRefreshCache`/`FavoritesRowCache`/`UIPositionStore` (version-stamped caches,
+`KnownKeys` whitelist). `TSWindowElement`/`SmoothUIList`/`StorageSearchBar`/`TextInputHelper`
+/`ItemSearchHelper` (view/input). `BackupRestoreConfigElement` (queues a restore only).
+`StorageRestoreCommand` (server/SP-only, slot bounds-checked, broadcasts in MP).
+`RecipeCacheSystem`/`ResolverSelfCheck`/`StorageOperationReporter`/`ItemSerializer`
+(reverse index / load-time self-check / throttled reporter / type-stack-prefix codec).
+`Requisition`/configs (guarded debug-log rotation, clamped config reads).
+
+## Summary (updated)
+Two real defects across the whole tree: **F1** (fixed, `d4d2c47`) and **F4** (open — a
+failed disk upgrade silently consumes base materials). F2/F3 are low-priority hardening.
+Every other logic path — resolver, crafting transaction, storage world system, disk data,
+networking, connectivity, tile entities, item/player classes, and all UI systems — was
+walked and is clean. The 2026-08 audits plus this pass leave no untraced feature path.
