@@ -34,8 +34,9 @@ namespace TerraStorage
         [DefaultValue(true)]
         public bool EnableSellDuplicatesTab { get; set; }
 
-        // Share of an item's NPC sell value paid when selling duplicates. Worthless gear (value 0 or
-        // 1) sells for nothing; at 100% the item is worth full price; otherwise it floors at 1 copper.
+        // Share of an item's buy price (Item.value) paid when selling duplicates. A vendor pays half
+        // the buy price, so 50% matches a vendor sale and 100% pays full buy price. Worthless gear
+        // (value 0 or 1) sells for nothing; otherwise the discounted value floors at 1 copper.
         [DefaultValue(20)]
         [Range(0, 100)]
         [Increment(5)]
