@@ -270,7 +270,10 @@ UI: {
 
 	Research: {
 		// SearchHint: Search researched items
-		// Count: "{0} researched item(s) - click to spawn one, Shift-click for a full stack"
+		// Count: "{0} item(s) - researched: click to spawn; greyed: click to research from storage"
+		// Progress: "Research progress: {0} / {1}"
+		// NotEnough: "Not enough {0} in storage to finish researching it"
+		// Researched: "Researched {0}"
 		// CondJourney: Only in Journey Mode
 		// CondEnabled: Only with Research Duplication enabled
 	}
