@@ -239,7 +239,11 @@ namespace TerraStorage.Content.UI.Extras
                         continue;
 
                     bool hover = cell.Contains(mouse);
-                    UIDrawHelpers.DrawSolidRect(sb, cell, hover ? UIControls.BoxHover : UIControls.BoxOff);
+                    // Vanilla inventory-slot background (the same texture the Storage grid uses), so
+                    // the cells match vanilla and follow the active texture pack like the rest of the UI.
+                    Utils.DrawInvBG(sb, cell, new Color(63, 82, 151) * 0.4f);
+                    if (hover)
+                        UIDrawHelpers.DrawSolidRect(sb, cell, UIControls.BoxHover * 0.35f);
                     UIDrawHelpers.DrawItemInCell(sb, _shown[index], 1, cell);
 
                     if (hover)
@@ -261,10 +265,10 @@ namespace TerraStorage.Content.UI.Extras
                 Main.hoverItemName = tip.AffixName();
             }
 
-            // Count / help line sits in the footer strip, right-aligned like the Storage tab's status.
+            // Count / help line, left-aligned in the footer strip (the Terminal's own "x / y slots"
+            // status sits bottom-right, so left keeps them clear of each other).
             string label = Language.GetTextValue("Mods.TerraStorage.UI.Research.Count", _shown.Count);
-            var ls = FontAssets.MouseText.Value.MeasureString(label) * 0.7f;
-            Utils.DrawBorderString(sb, label, new Vector2(d.X + d.Width - ls.X, d.Y + d.Height - 16), Color.LightGray, 0.7f);
+            Utils.DrawBorderString(sb, label, new Vector2(d.X, d.Y + d.Height - 16), Color.LightGray, 0.7f);
         }
     }
 }
