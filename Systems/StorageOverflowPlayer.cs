@@ -29,13 +29,53 @@ namespace TerraStorage.Systems
         private uint _lastFullMsg;
         private const uint FULL_MSG_COOLDOWN = 5400; // ~90s
 
+        // Per-item-type cache of "can the bound networks take this?", refreshed on a short timer.
+        // ItemSpace/GrabStyle run for every ground item every frame, and HasRoomFor walks each disk's
+        // stacks, so we must not call it per frame. The TTL trades a fraction-of-a-second-stale answer
+        // for a bounded cost. Cleared on world enter and bounded in size so it cannot grow without end.
+        private readonly Dictionary<int, (uint at, bool ok)> _acceptCache = new();
+        private const uint ACCEPT_TTL = 20; // frames (~0.33s)
+        private const int ACCEPT_CACHE_MAX = 512;
+
         private bool Enabled =>
             RequisitionConfig.Instance?.EnableSmartOverflow == true
             && Main.netMode == NetmodeID.SinglePlayer;
 
         public bool HasActiveStorage => Enabled && _networks.Count > 0;
 
-        public override void OnEnterWorld() => _dirty = true;
+        // Whether overflow is active AND the bound networks can actually take this item. The pickup
+        // suction (StorageOverflowGlobalItem) must gate on this, not just HasActiveStorage: when the
+        // network is full, claiming space we cannot fill leaves items hovering at the player's feet
+        // forever (OnPickup cannot store them, so they are never removed).
+        public bool CanAccept(Item item)
+        {
+            if (!HasActiveStorage || item == null || item.IsAir)
+                return false;
+
+            uint now = Main.GameUpdateCount;
+            if (_acceptCache.TryGetValue(item.type, out var e) && now - e.at < ACCEPT_TTL)
+                return e.ok;
+
+            bool ok = false;
+            foreach (var network in _networks)
+            {
+                if (StorageWorldSystem.Instance?.HasRoomFor(network, item) == true)
+                {
+                    ok = true;
+                    break;
+                }
+            }
+            if (_acceptCache.Count > ACCEPT_CACHE_MAX)
+                _acceptCache.Clear();
+            _acceptCache[item.type] = (now, ok);
+            return ok;
+        }
+
+        public override void OnEnterWorld()
+        {
+            _dirty = true;
+            _acceptCache.Clear();
+        }
 
         public override void PostUpdate()
         {
@@ -162,6 +202,9 @@ namespace TerraStorage.Systems
             {
                 PopupText.NewText(PopupTextContext.ItemPickupToVoidContainer, item,
                     start - item.stack);
+                // Space just opened up; drop the cached "cannot accept" so the next pickup of this
+                // type re-checks immediately instead of waiting for the TTL.
+                _acceptCache.Remove(item.type);
             }
             return item.stack <= 0;
         }

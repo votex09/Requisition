@@ -11,15 +11,20 @@ namespace TerraStorage.Content.Items
     // FallenStar (github.com/FallenStar08) and merged with permission.
     public class StorageOverflowGlobalItem : GlobalItem
     {
+        // Claim virtual space only when the network can actually take the item. Returning true while
+        // the network is full tricks vanilla into grabbing an item that OnPickup then cannot store,
+        // leaving it stuck in the suction loop at the player's feet.
         public override bool ItemSpace(Item item, Player player)
-            => player.GetModPlayer<StorageOverflowPlayer>().HasActiveStorage
+            => player.GetModPlayer<StorageOverflowPlayer>().CanAccept(item)
                 || base.ItemSpace(item, player);
 
         public override bool GrabStyle(Item item, Player player)
         {
             if (player.whoAmI != Main.myPlayer)
                 return false;
-            if (!player.GetModPlayer<StorageOverflowPlayer>().HasActiveStorage)
+            // Only suction when the network can take the item; otherwise it would hover at the feet
+            // forever (inventory full, network full, nothing can be picked up).
+            if (!player.GetModPlayer<StorageOverflowPlayer>().CanAccept(item))
                 return false;
             if (HasRoomForItem(player, item))
                 return false;
