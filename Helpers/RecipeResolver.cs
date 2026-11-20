@@ -715,6 +715,14 @@ namespace TerraStorage.Helpers
             // full so an aborted craft never leaves free researched items in storage.
             public List<Item> SynthesizedHandles() => _synthesized;
 
+            // A researched item is unlimited for crafting (research-as-free-ingredients), so a material
+            // consumer should not try to craft its shortfall - ExtractStacks synthesises it instead.
+            public bool IsFreelyAvailable(int itemType)
+            {
+                var researched = ResearchedItemTypes?.Invoke();
+                return researched != null && researched.Contains(itemType);
+            }
+
             public int ExtractStored(Item stored, int count)
             {
                 Item recovered = StorageWorldSystem.Instance.ExtractStoredItem(_diskList, stored, count);

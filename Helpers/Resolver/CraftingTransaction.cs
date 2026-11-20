@@ -50,6 +50,12 @@ namespace TerraStorage.Helpers.Resolver
         // these in full (never re-insert them), or an aborted craft would leave free items in storage.
         // Empty by default: only research-crafting synthesises, and it is off unless the hook is set.
         List<TItem> SynthesizedHandles() => new List<TItem>();
+
+        // Whether this type is available in unlimited supply regardless of physical stock (a Journey
+        // Mode researched item under research-as-free-ingredients). When true, a material consumer
+        // skips trying to craft the shortfall - the extract step synthesises it instead - so disk
+        // upgrades needing a researched material behave like the main craft path. False by default.
+        bool IsFreelyAvailable(int itemType) => false;
     }
 
     // Undoing an insert, for both transactions.
@@ -316,6 +322,12 @@ namespace TerraStorage.Helpers.Resolver
         // Brings storage up to `needed` of this material, crafting the shortfall if there is one.
         private bool TryStockUp(int itemType, int needed)
         {
+            // A researched item (research-as-free-ingredients) is unlimited, so there is no shortfall
+            // to craft: let the extract step synthesise it, matching the main craft path. Without this
+            // the shortfall craft resolves to a direct extract (no steps) and reports failure.
+            if (_storage.IsFreelyAvailable(itemType))
+                return true;
+
             int have = _storage.CountItem(itemType);
             if (have >= needed)
                 return true;

@@ -146,6 +146,11 @@ namespace TerraStorage.Tests
 
         public List<FakeItem> SynthesizedHandles() => _synthesized;
 
+        // A synthesizable type is also "freely available" (unlimited), mirroring WorldCraftingStorage
+        // where both come from the same researched-items hook. Lets a test show the material consumer
+        // skipping the shortfall craft for a researched material.
+        public bool IsFreelyAvailable(int itemType) => SynthesizableTypes.Contains(itemType);
+
         // Takes back the stack this handle was stored as, and only when it can account for the whole
         // of it: one that grew past `count` holds units this run did not store. A handle with no
         // per-instance state has no identity to match on, so it recovers nothing here and falls back

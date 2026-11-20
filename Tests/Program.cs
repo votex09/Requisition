@@ -1871,7 +1871,7 @@ namespace TerraStorage.Tests
         private static void MaterialTransactionIsAtomic()
         {
             Section("Material consumption is all-or-nothing");
-            const int IRON = 1, GOLD = 2, GLASS = 3, SAND = 4;
+            const int IRON = 1, GOLD = 2, GLASS = 3, SAND = 4, RES = 5;
 
             var stocked = new FakeStorage().With(IRON, 10).With(GOLD, 5);
             var neverCrafts = new MaterialConsumer<FakeItem>(stocked, (type, need) => null);
@@ -1928,6 +1928,17 @@ namespace TerraStorage.Tests
             var skipper = new MaterialConsumer<FakeItem>(skipping, (type, need) => null);
             IsTrue(skipper.TryConsume(new[] { (IRON, 0), (GOLD, -3) }), "TX-07 zero and negative requirements cost nothing");
             Eq(skipping.CountItem(IRON), 10, "TX-07a storage untouched");
+
+            // A researched material (research-as-free-ingredients): unlimited, so the consumer must NOT
+            // try to craft its shortfall - that resolves to a free direct extract and reports failure.
+            // It is synthesised at extract time instead. The null shortfall callback proves the craft
+            // path is never taken for the researched type; the consume still succeeds.
+            var researched = new FakeStorage().With(IRON, 10);
+            researched.SynthesizableTypes.Add(RES);
+            var researchConsumer = new MaterialConsumer<FakeItem>(researched, (type, need) => null);
+            IsTrue(researchConsumer.TryConsume(new[] { (IRON, 10), (RES, 7) }), "TX-08 a researched material is consumed from nothing");
+            Eq(researched.CountItem(IRON), 0, "TX-08a the paid material was consumed");
+            Eq(researched.CountItem(RES), 0, "TX-08b the synthesised researched material was consumed, not stored");
         }
 
         // ---- A plan that cannot finish must leave storage exactly as it found it ----
