@@ -270,7 +270,7 @@ UI: {
 		HelpText: Insert crafting station items (workbenches, anvils, etc.)
 		FillStations: Fill Stations from Storage
 		FillStationsDone: Added {0} crafting station(s) from storage
-		FillStationsNone: No missing crafting stations found in your carried network
+		FillStationsNone: No missing crafting stations found in your storage network
 	}
 
 	Research: {
