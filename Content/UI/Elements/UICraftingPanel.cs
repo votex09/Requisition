@@ -412,6 +412,7 @@ namespace TerraStorage.Content.UI.Elements
         private void StripRecursiveCraftFlags()
         {
             var available = _cachedAvailable;
+            var researched = RecipeResolver.ResearchedItemTypes?.Invoke();
             for (int i = 0; i < _allRecipes.Count; i++)
             {
                 var (recipe, canCraft) = _allRecipes[i];
@@ -425,6 +426,9 @@ namespace TerraStorage.Content.UI.Elements
                 foreach (var ing in recipe.requiredItem)
                 {
                     if (ing.type <= ItemID.None) continue;
+                    // A researched item is unlimited, so it satisfies the slot directly (not via a
+                    // recursive sub-craft) and must not be stripped when Recursive is turned off.
+                    if (researched != null && researched.Contains(ing.type)) continue;
                     int needed = ing.stack;
                     bool found = ing.type != outputType
                         && available.TryGetValue(ing.type, out int have) && have >= needed;
@@ -540,6 +544,13 @@ namespace TerraStorage.Content.UI.Elements
             // Only re-check ingredient availability for affected recipes.
             // Stations and conditions don't change between frames — skip those checks.
             bool anyChanged = false;
+
+            // Research-as-free-ingredients: a researched item is unlimited, so it always satisfies an
+            // ingredient slot here even with no physical stock. Without this, a storage change re-runs
+            // this check off physical counts alone and demotes a researched-only recipe (e.g. a
+            // Workbench needing researched wood) out of the craftable list, even though it crafts.
+            var researched = RecipeResolver.ResearchedItemTypes?.Invoke();
+
             foreach (int i in affectedIndices)
             {
                 var (recipe, oldCanCraft) = _allRecipes[i];
@@ -555,6 +566,7 @@ namespace TerraStorage.Content.UI.Elements
                 foreach (var ing in recipe.requiredItem)
                 {
                     if (ing.type <= ItemID.None) continue;
+                    if (researched != null && researched.Contains(ing.type)) continue; // unlimited
                     if (ing.type != outputType
                         && current.TryGetValue(ing.type, out int have) && have >= ing.stack) continue;
 
