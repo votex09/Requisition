@@ -240,8 +240,8 @@ namespace TerraStorage.Content.UI
             _disksTab.OnLeftClick += (evt, el) => SwitchTab(ActiveTab.Disks);
             _mainPanel.Append(_disksTab);
 
-            // Extras tab (Sell Duplicates) — contributed by FallenStar, gated by config.
-            if (RequisitionClientConfig.Instance?.EnableSellDuplicatesTab == true)
+            // Utilities tab (Sell Duplicates) — contributed by FallenStar, gated by server config.
+            if (RequisitionConfig.Instance?.EnableSellDuplicatesTab == true)
             {
                 _tabsRowWidth = 451f;
                 _extrasTab = new TSTab("Utilities");

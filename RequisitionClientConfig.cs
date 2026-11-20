@@ -45,19 +45,11 @@ namespace TerraStorage
 
         [Header("Utilities")]
 
-        // Extras features merged from the standalone "Requisition Extras" addon by FallenStar
-        // (github.com/FallenStar08), merged with permission. Each gates one contributed feature.
-        [DefaultValue(true)]
-        public bool EnableSellDuplicatesTab { get; set; }
-
-        [DefaultValue(true)]
-        public bool EnableSmartOverflow { get; set; }
-
+        // Pure-UX Extras features from FallenStar's "Requisition Extras" addon (github.com/FallenStar08).
+        // These only change what this client displays, so they stay client-side; the world-mutating
+        // Extras toggles (sell duplicates, smart overflow, network-key unlock) are server-side.
         [DefaultValue(true)]
         public bool EnableRemoteTooltips { get; set; }
-
-        [DefaultValue(true)]
-        public bool EnableNetworkKeyUnlock { get; set; }
 
         [DefaultValue(true)]
         [ReloadRequired]

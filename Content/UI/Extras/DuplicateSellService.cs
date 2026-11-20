@@ -120,7 +120,7 @@ namespace TerraStorage.Content.UI.Extras
             {
                 c.Disk.Items.Remove(c.Stack);
 
-                long value = Math.Max(1, (long)(c.Value * 0.20f));
+                long value = RequisitionConfig.SellValueFor(c.Value);
                 report.EarnedCopper += value;
                 report.ItemsSold++;
 

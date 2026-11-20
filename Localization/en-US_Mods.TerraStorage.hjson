@@ -112,6 +112,30 @@ Configs: {
 			Label: Easier Remote Terminal
 			Tooltip: Removes Post-Moonlord item requirements from the Remote Terminal.
 		}
+
+		Headers: {
+			Utilities: Utilities
+		}
+
+		EnableSellDuplicatesTab: {
+			Label: Sell Duplicates Tab
+			Tooltip: Adds the Utilities tab to the Terminal that sells spare copies of unstackable gear held in your storage network. Favourited and unique (per-instance) items are never sold
+		}
+
+		SellValuePercent: {
+			Label: Sell Value
+			Tooltip: Share of an item's sell value paid when selling duplicates. Worthless items sell for nothing; at 100% you get full value
+		}
+
+		EnableSmartOverflow: {
+			Label: Smart Overflow
+			Tooltip: When your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal. Single-player only
+		}
+
+		EnableNetworkKeyUnlock: {
+			Label: Unlock Chests From Storage
+			Tooltip: Open a locked chest with a key held in your storage network, as long as you carry a bound Remote Terminal. Single-player only
+		}
 	}
 
 	RequisitionClientConfig: {
@@ -165,24 +189,9 @@ Configs: {
 			Label: Grid Scroll Rows
 		}
 
-		EnableSellDuplicatesTab: {
-			Label: Sell Duplicates Tab
-			Tooltip: Adds the Utilities tab to the Terminal that sells spare copies of unstackable gear held in your storage network. Favourited and unique (per-instance) items are never sold
-		}
-
-		EnableSmartOverflow: {
-			Label: Smart Overflow
-			Tooltip: When your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal. Single-player only
-		}
-
 		EnableRemoteTooltips: {
 			Label: Remote Terminal Tooltip
 			Tooltip: Hovering a bound Remote Terminal shows its Terminal coordinates and the network's used / total capacity
-		}
-
-		EnableNetworkKeyUnlock: {
-			Label: Unlock Chests From Storage
-			Tooltip: Open a locked chest with a key held in your storage network, as long as you carry a bound Remote Terminal. Single-player only
 		}
 
 		EnableChestUnlockMessages: {

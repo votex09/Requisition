@@ -30,7 +30,7 @@ namespace TerraStorage.Systems
         private const uint FULL_MSG_COOLDOWN = 5400; // ~90s
 
         private bool Enabled =>
-            RequisitionClientConfig.Instance?.EnableSmartOverflow == true
+            RequisitionConfig.Instance?.EnableSmartOverflow == true
             && Main.netMode == NetmodeID.SinglePlayer;
 
         public bool HasActiveStorage => Enabled && _networks.Count > 0;

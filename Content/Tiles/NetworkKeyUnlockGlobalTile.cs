@@ -22,7 +22,7 @@ namespace TerraStorage.Content.Tiles
 
         public override void RightClick(int x, int y, int type)
         {
-            if (RequisitionClientConfig.Instance?.EnableNetworkKeyUnlock != true)
+            if (RequisitionConfig.Instance?.EnableNetworkKeyUnlock != true)
                 return;
             if (Main.netMode != NetmodeID.SinglePlayer)
                 return;

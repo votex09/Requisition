@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using Newtonsoft.Json;
 using Terraria.ModLoader;
@@ -24,5 +25,37 @@ namespace TerraStorage
 
         [DefaultValue(false)]
         public bool EasierRemoteTerminal { get; set; }
+
+        [Header("Utilities")]
+
+        // Utilities features merged from the standalone "Requisition Extras" addon by FallenStar
+        // (github.com/FallenStar08), merged with permission. These mutate shared world state or the
+        // economy, so they are server-authoritative; the pure-UX Extras toggles stay client-side.
+        [DefaultValue(true)]
+        public bool EnableSellDuplicatesTab { get; set; }
+
+        // Share of an item's NPC sell value paid when selling duplicates. Worthless gear (value 0 or
+        // 1) sells for nothing; at 100% the item is worth full price; otherwise it floors at 1 copper.
+        [DefaultValue(20)]
+        [Range(0, 100)]
+        [Increment(5)]
+        [Slider]
+        public int SellValuePercent { get; set; }
+
+        public static long SellValueFor(int itemValue)
+        {
+            int pct = Instance?.SellValuePercent ?? 20;
+            if (pct >= 100)
+                return itemValue;
+            if (itemValue <= 1)
+                return 0;
+            return Math.Max(1, (long)(itemValue * pct / 100f));
+        }
+
+        [DefaultValue(true)]
+        public bool EnableSmartOverflow { get; set; }
+
+        [DefaultValue(true)]
+        public bool EnableNetworkKeyUnlock { get; set; }
     }
 }
