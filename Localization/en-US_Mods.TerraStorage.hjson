@@ -139,8 +139,8 @@ Configs: {
 		}
 
 		EnableResearchDuplication: {
-			Label: Research Duplication Disk
-			Tooltip: Allows a Research Disk (crafted separately) to unlock a Research tab in the Terminal, listing your Journey Mode researched items and spawning unlimited copies. Needs a Journey Mode world and single-player. Off by default
+			Label: Research Duplication
+			Tooltip: Adds a Research tab to the Terminal in Journey Mode, listing your researched items and spawning unlimited copies of them. Needs a Journey Mode world and single-player. Off by default
 		}
 
 		EnableResearchCrafting: {
