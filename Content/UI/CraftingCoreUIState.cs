@@ -141,6 +141,15 @@ namespace TerraStorage.Content.UI
             if (_entity == null || _panel == null)
                 return;
 
+            // Read the flag live: OnInitialize runs once at the first open, so a config toggle would
+            // otherwise never show or hide the button until a reload. Resize the panel to match.
+            bool wantButton = RequisitionClientConfig.Instance?.EnableStationAutoPopulate == true;
+            if (wantButton != _showFillButton)
+            {
+                _showFillButton = wantButton;
+                _panel.Height.Set(Rows * (SlotSize + SlotPadding) + 80 + (wantButton ? 30 : 0), 0f);
+            }
+
             if (_panel.ContainsPoint(Main.MouseScreen))
                 Main.LocalPlayer.mouseInterface = true;
 
