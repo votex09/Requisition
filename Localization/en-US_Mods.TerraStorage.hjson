@@ -113,9 +113,7 @@ Configs: {
 			Tooltip: Removes Post-Moonlord item requirements from the Remote Terminal.
 		}
 
-		Headers: {
-			Utilities: Utilities
-		}
+		Headers.Utilities: Utilities
 
 		EnableSellDuplicatesTab: {
 			Label: Sell Duplicates Tab
@@ -199,6 +197,11 @@ Configs: {
 			Tooltip: Show a chat message when a chest is unlocked with a key from storage
 		}
 
+		EnableStationAutoPopulate: {
+			Label: Fill Crafting Core Stations
+			Tooltip: Adds a button to the Crafting Core that fills its empty station slots with station items from the network of a bound Remote Terminal you carry. Single-player only. Experimental, off by default
+		}
+
 		EnableFishingCategory: {
 			Label: Fishing Filter Category
 			Tooltip: Add a Fishing category to the storage filter bar (rods, bait, angler gear). Requires a reload to change
@@ -247,6 +250,9 @@ UI: {
 	CraftingCore: {
 		Title: Crafting Core - Station Modules
 		HelpText: Insert crafting station items (workbenches, anvils, etc.)
+		FillStations: Fill Stations from Storage
+		FillStationsDone: "Added {0} crafting station(s) from storage"
+		FillStationsNone: "No missing crafting stations found in your carried network"
 	}
 
 	DriveBay: {

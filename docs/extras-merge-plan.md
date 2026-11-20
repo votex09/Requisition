@@ -30,6 +30,11 @@
   exempt. Flag `EnableSmartOverflow` (client, default ON). **Single-player only** (MP needs
   the server deposit packet). **Highest-risk port so far — needs careful in-game testing**
   (pickup reentrancy, item-loss edge cases).
+- **P5 Crafting-Core auto-populate — implemented, default OFF, needs in-game test.** A "Fill
+  Stations from Storage" button in the Crafting Core UI pulls station items from the network of a
+  carried bound Remote Terminal into the Core's empty slots (greedy set-cover in
+  `Common/StationAutoPopulateRule`, 11 unit tests). SP-only, additive-only, put-back-on-failure.
+  Flag `EnableStationAutoPopulate` (client, **default OFF** — new + unverified). See DECISIONS.md.
 - **P3 Filter categories — done (scoped)** (`feat/extras-merge`). Added **Fishing** and **Pets**
   categories natively to `UICategoryFilterBar` (enum + `Add()` + `ClassifyItemInstance`), no IL
   detours. Fishing pulls rods/bait/angler gear out of Tools/Ammo; Pets catches mounts/vanity/

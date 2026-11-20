@@ -11,6 +11,7 @@ using Terraria.Localization;
 using Terraria.UI;
 using TerraStorage.Content.Tiles;
 using TerraStorage.Content.UI.Elements;
+using TerraStorage.Content.UI.Extras;
 using TerraStorage.Systems;
 
 namespace TerraStorage.Content.UI
@@ -30,6 +31,10 @@ namespace TerraStorage.Content.UI
 
         private bool _prevMouseLeft;
 
+        // "Fill stations from storage" button (P5). Only shown when the feature is enabled.
+        private bool _showFillButton;
+        private Rectangle _fillRect;
+
         public bool IsMouseOverPanel() => _panel?.ContainsPoint(Main.MouseScreen) == true;
 
         public CraftingCoreEntity Entity => _entity;
@@ -41,6 +46,8 @@ namespace TerraStorage.Content.UI
 
         public override void OnInitialize()
         {
+            _showFillButton = RequisitionClientConfig.Instance?.EnableStationAutoPopulate == true;
+
             _panel = new TSWindowElement
             {
                 StoreKey    = "craftingcore",
@@ -48,7 +55,7 @@ namespace TerraStorage.Content.UI
                 Resizable   = false,
             };
             _panel.Width.Set(Columns * (SlotSize + SlotPadding) + 28, 0f);
-            _panel.Height.Set(Rows * (SlotSize + SlotPadding) + 80, 0f);
+            _panel.Height.Set(Rows * (SlotSize + SlotPadding) + 80 + (_showFillButton ? 30 : 0), 0f);
             _panel.HAlign = 0.5f;
             _panel.VAlign = 0.4f;
             _panel.GetDragZone = mouse =>
@@ -113,6 +120,18 @@ namespace TerraStorage.Content.UI
                     }
                 }
             }
+
+            if (_showFillButton)
+            {
+                float btnW = 200f;
+                float btnY = startY + Rows * (SlotSize + SlotPadding) + 2;
+                _fillRect = new Rectangle((int)(panelDims.X + (panelDims.Width - btnW) / 2f), (int)btnY, (int)btnW, 24);
+                bool hover = _fillRect.Contains(Main.MouseScreen.ToPoint());
+                UIControls.SquareButton(spriteBatch, _fillRect,
+                    Language.GetTextValue("Mods.TerraStorage.UI.CraftingCore.FillStations"), 0.8f);
+                if (hover)
+                    Main.LocalPlayer.mouseInterface = true;
+            }
         }
 
         public override void Update(GameTime gameTime)
@@ -140,6 +159,17 @@ namespace TerraStorage.Content.UI
                 if (_panel.ContainsPoint(Main.MouseScreen))
                 {
                     UIClickBlocker.Consume();
+
+                    if (_showFillButton && _fillRect.Contains(Main.MouseScreen.ToPoint()))
+                    {
+                        int n = StationAutoPopulateService.Execute(_entity);
+                        Main.NewText(n > 0
+                            ? Language.GetTextValue("Mods.TerraStorage.UI.CraftingCore.FillStationsDone", n)
+                            : Language.GetTextValue("Mods.TerraStorage.UI.CraftingCore.FillStationsNone"),
+                            150, 200, 255);
+                        return;
+                    }
+
                     var dims = _panel.GetDimensions();
                     if (Main.MouseScreen.Y >= dims.Y + 26)
                         HandleSlotClick(Main.MouseScreen, shift);

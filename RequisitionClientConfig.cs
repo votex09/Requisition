@@ -62,6 +62,11 @@ namespace TerraStorage
         [DefaultValue(true)]
         public bool EnableChestUnlockMessages { get; set; }
 
+        // Crafting-Core "fill stations" button. Off by default: it is new, moves items from storage
+        // into the Core, and has not been verified in-game yet. Flip on after testing.
+        [DefaultValue(false)]
+        public bool EnableStationAutoPopulate { get; set; }
+
         [Header("CraftingTree")]
 
         [DefaultValue(1.0f)]
