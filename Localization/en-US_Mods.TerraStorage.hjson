@@ -62,6 +62,11 @@ Items: {
 			Right-click a Terminal to bind.
 			'''
 	}
+
+	ResearchDisk: {
+		DisplayName: Research Disk
+		Tooltip: ""
+	}
 }
 
 Tiles: {
@@ -113,7 +118,10 @@ Configs: {
 			Tooltip: Removes Post-Moonlord item requirements from the Remote Terminal.
 		}
 
-		Headers.Utilities: Utilities
+		Headers: {
+			Utilities: Utilities
+			ResearchDuplication: Research Duplication
+		}
 
 		EnableSellDuplicatesTab: {
 			Label: Sell Duplicates Tab
@@ -134,8 +142,6 @@ Configs: {
 			Label: Unlock Chests From Storage
 			Tooltip: Open a locked chest with a key held in your storage network, as long as you carry a bound Remote Terminal. Single-player only
 		}
-
-		Headers.ResearchDuplication: Research Duplication
 
 		EnableResearchDuplication: {
 			Label: Research Duplication Disk
@@ -264,7 +270,10 @@ UI: {
 
 	Research: {
 		SearchHint: Search researched items
-		Count: "{0} researched item(s) - click to spawn one, Shift-click for a full stack"
+		Count: "{0} item(s) - researched: click to spawn; greyed: click to research from storage"
+		Progress: "Research progress: {0} / {1}"
+		NotEnough: "Not enough {0} in storage to finish researching it"
+		Researched: "Researched {0}"
 		CondJourney: Only in Journey Mode
 		CondEnabled: Only with Research Duplication enabled
 	}

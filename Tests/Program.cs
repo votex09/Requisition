@@ -99,6 +99,7 @@ namespace TerraStorage.Tests
             DuplicateSellSelectionRespectsModeAndKeepCount();
             StationAutoPopulateCoversTheMostMissingStations();
             ResearchDiskGatesAndSpawnAmounts();
+            ResearchProgressFromStorageArithmetic();
 
             Console.WriteLine($"\n=== {_pass} passed, {_fail} failed ===");
             if (_fail > 0)
@@ -4690,6 +4691,34 @@ namespace TerraStorage.Tests
             Eq(ResearchRule.StackToSpawn(0, 999), 0, "RD-13 a zero request spawns nothing");
             Eq(ResearchRule.StackToSpawn(-5, 999), 0, "RD-14 a negative request spawns nothing");
             Eq(ResearchRule.StackToSpawn(1, 0), 0, "RD-15 a zero max stack spawns nothing");
+        }
+
+        private static void ResearchProgressFromStorageArithmetic()
+        {
+            // IsResearchable: only items with a positive requirement.
+            IsTrue(ResearchProgressRule.IsResearchable(10), "RP-01 a positive requirement is researchable");
+            IsFalse(ResearchProgressRule.IsResearchable(0), "RP-02 needed 0 is not researchable");
+            IsFalse(ResearchProgressRule.IsResearchable(-1), "RP-03 negative needed is not researchable");
+
+            // IsComplete.
+            IsTrue(ResearchProgressRule.IsComplete(10, 10), "RP-04 current == needed is complete");
+            IsTrue(ResearchProgressRule.IsComplete(15, 10), "RP-05 current > needed is complete");
+            IsFalse(ResearchProgressRule.IsComplete(9, 10), "RP-06 current < needed is not complete");
+            IsFalse(ResearchProgressRule.IsComplete(0, 0), "RP-07 needed 0 is never complete");
+
+            // Remaining.
+            Eq(ResearchProgressRule.Remaining(0, 10), 10, "RP-08 untouched needs the full amount");
+            Eq(ResearchProgressRule.Remaining(4, 10), 6, "RP-09 partial needs the difference");
+            Eq(ResearchProgressRule.Remaining(10, 10), 0, "RP-10 complete needs none");
+            Eq(ResearchProgressRule.Remaining(0, 0), 0, "RP-11 not-researchable needs none");
+
+            // CanResearchFromStorage.
+            IsTrue(ResearchProgressRule.CanResearchFromStorage(0, 10, 10), "RP-12 exactly enough can research");
+            IsTrue(ResearchProgressRule.CanResearchFromStorage(4, 10, 6), "RP-13 exactly the remainder can research");
+            IsFalse(ResearchProgressRule.CanResearchFromStorage(4, 10, 5), "RP-14 one short cannot research");
+            IsTrue(ResearchProgressRule.CanResearchFromStorage(4, 10, 999), "RP-15 plenty can research");
+            IsTrue(ResearchProgressRule.CanResearchFromStorage(10, 10, 5), "RP-16 already complete: remaining 0, trivially satisfiable");
+            IsFalse(ResearchProgressRule.CanResearchFromStorage(0, 0, 999), "RP-17 not-researchable cannot research");
         }
 
         private static void Check(bool cond, string name)

@@ -29,6 +29,11 @@ add-on. No prior design call existed, so these are mine - Ky should review befor
 6. **Interaction:** click = one to the cursor, Shift-click = a full stack to inventory, right-click =
    one to inventory. Search reuses `ItemSearchHelper`. The list is built once per tab open, not per
    frame.
+7. **One grid, not a Duplicate/Research toggle** (Ky's call): researched items show normally (click to
+   dupe); researchable-but-unfinished items show greyed with a `current/needed` badge and a progress
+   tooltip. Clicking a greyed item finishes its research using copies pulled from the storage network
+   (Ky: source = storage network; list = partially-researched + anything in storage). Extraction is
+   refund-on-mismatch so no item is lost. Arithmetic is the tested `Common/ResearchProgressRule`.
 
 ## P5 — Crafting-Core auto-populate integration (2026-11-20)
 

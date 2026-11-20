@@ -47,6 +47,8 @@
     <Compile Include="..\Common\StationAutoPopulateRule.cs" />
     <!-- The gates on the Journey Mode research-duplication disk and how much one click spawns. -->
     <Compile Include="..\Common\ResearchRule.cs" />
+    <!-- The arithmetic of finishing research from storage: remaining count and whether it's possible. -->
+    <Compile Include="..\Common\ResearchProgressRule.cs" />
     <!-- Why a storage operation was refused: the wire codes, the decisions behind them, and the
          throttle that keeps a bulk denial to one line. Terraria-free so the runner executes the
          real mapping rather than a copy - the packet code around it cannot be compiled here. -->

@@ -397,7 +397,8 @@ namespace TerraStorage.Content.UI
             float researchHeight = _panelHeight - DisksContentY - 30f;
             _researchPanel = new ResearchPanel(
                 () => _terminal != null && _terminal.HasResearchDisk(),
-                () => _sawPressSinceOpen);
+                () => _sawPressSinceOpen,
+                () => _connectedDiskIds);
             _researchPanel.Width.Set(-20, 1f);
             _researchPanel.Height.Set(researchHeight, 0f);
             _researchPanel.Left.Set(10, 0f);
