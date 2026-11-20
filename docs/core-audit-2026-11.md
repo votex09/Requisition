@@ -197,9 +197,53 @@ server, refunds via the audited path; SP keeps leftover). `EncyclopediaSystem`/
 (reverse index / load-time self-check / throttled reporter / type-stack-prefix codec).
 `Requisition`/configs (guarded debug-log rotation, clamped config reads).
 
+## Late additions — files flagged after the "complete" claim
+
+The completeness claim was made before five logic-bearing files were read. All five
+traced now; one new finding (F5).
+
+- `Common/StorageOperationFailure.cs` — **clean.** `GetFailureFromWireValue` is total by
+  construction (every defined member listed, `_ => Unspecified` discard arm), so an
+  undefined byte from a peer cannot fall through. Append-only enum pinned by
+  `StorageOperationFailureTests`. `GetCraftFailure`/`GetQuickStackFailure` branches match
+  the panel/server guards they unify. Throttle uses `unchecked(now - last)` so a
+  `GameUpdateCount` wrap can't suppress a real refusal.
+- `Common/DiskTier.cs` — see F5. `GetName`/`GetColor` have `_ =>` fallbacks; `GetCapacity`
+  does not.
+- `Content/UI/Elements/UICategoryFilterBar.cs` — **clean.** `ClassifyItemInstance` checks
+  boss-summoners before consumables (so a summoner isn't filed under Potions);
+  `IsBossSummonItem` bounds-checks `SortingPriorityBossSpawns[item.type]` and uses an
+  explicit vanilla list (vanilla puts Life/Mana Crystals in that set). `PassesFilter`
+  short-circuits when all categories are on and guards `IndexOf(...) < 0`.
+  `GetButtonAtMouse` bounds col/row/index.
+- `Content/UI/Elements/UISortBar.cs` — **clean.** Selector only (8 buttons, `_selected`
+  0–7, `_ascending`); `GetButtonAtMouse` bounds `col < 8`. The comparators it drives live
+  in `TerminalUIState.SortItems` (traced): total `SortMode` switch with a default arm,
+  `result * dir` for descending (`int.CompareTo` returns -1/0/1 so no overflow), cached
+  property lookups.
+- `Content/UI/VanillaInputBlocker.cs` — **clean.** Two hooks (force `IgnoreMouseInterface`,
+  displace cursor from the inventory layer), both stand down for gamepad, both keyed on
+  `RequisitionWindows.MouseOverAny` recomputed fresh; cursor displaced under
+  try/finally so it always restores.
+
+### F5 — `DiskData.Load` casts an unvalidated tier from the world save — **Open**
+- **Sev:** low (crash on a corrupt/hand-edited save, not reachable in normal play)
+- **Where:** `Common/DiskData.cs` `Load` (line 539); `Common/DiskTier.cs` `GetCapacity`
+- **Problem:** `Load` does `Tier = (DiskTier)tag.GetInt("tier")` with no range check.
+  `DiskTier.GetCapacity` indexes a fixed 6-element table (`Capacities[(int)tier]`), so a
+  tier int outside 0–5 throws `IndexOutOfRangeException` on the first `MaxStacks` read
+  during world load. The network path (`ReadNet`) guards the identical cast with
+  `Enum.IsDefined` and falls back to `Tier1` — the save path has the same latent throw but
+  no guard. `Save()` always writes a valid tier, so this only fires on a corrupt or
+  hand-edited save, which is already a broken state.
+- **Proposed fix:** mirror the `ReadNet` guard in `Load`:
+  `var t = tag.GetInt("tier"); Tier = Enum.IsDefined(typeof(DiskTier), t) ? (DiskTier)t : DiskTier.Tier1;`
+
 ## Summary (updated)
 Two real defects across the whole tree: **F1** (fixed, `d4d2c47`) and **F4** (open — a
-failed disk upgrade silently consumes base materials). F2/F3 are low-priority hardening.
+failed disk upgrade silently consumes base materials). **F5** is a low-severity robustness
+gap (unvalidated tier from a corrupt save). F2/F3 are low-priority hardening.
 Every other logic path — resolver, crafting transaction, storage world system, disk data,
-networking, connectivity, tile entities, item/player classes, and all UI systems — was
-walked and is clean. The 2026-08 audits plus this pass leave no untraced feature path.
+networking, connectivity, tile entities, item/player classes, failure reporting, search
+categorization, sorting, input blocking, and all UI systems — was walked and is clean. The
+2026-08 audits plus this pass leave no untraced feature path.
