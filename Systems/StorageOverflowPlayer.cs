@@ -131,6 +131,14 @@ namespace TerraStorage.Systems
                     leftover.TurnToAir();
                     return false; // fully handled: item goes to storage
                 }
+
+                // Only part of the stack was placed (inventory filled up) and the network could not
+                // take the rest. Player.GetItem copied into the inventory without touching the world
+                // item, so `item` still holds the FULL stack. Returning true lets vanilla pick it up
+                // again - which would duplicate the units we already moved. Trim the world item to the
+                // remainder we could not place, so vanilla re-picks-up only that (and it stays, since
+                // the inventory is now full).
+                item.stack = leftover.stack;
                 return true;
             }
             finally
