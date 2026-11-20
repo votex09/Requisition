@@ -384,12 +384,25 @@ namespace TerraStorage.Content.UI.Elements
         private void StartRecursivePass()
         {
             RecipeResolver.MaxDepth = _recursionDepth;
-            _deferredAvailable = new Dictionary<int, int>(_cachedAvailable);
+            _deferredAvailable = WithResearched(new Dictionary<int, int>(_cachedAvailable));
             _deferredReachable = null; // computed on the first deferred frame
             _deferredIngCache = new Dictionary<(int ctx, int group, int type, int stack), bool>();
             _deferredRecursiveIndex = 0;
             _deferredRecursiveActive = true;
             _recursiveRestartPending = false;
+        }
+
+        // Folds Journey Mode researched items (research-as-free-ingredients) into an availability
+        // map as a large-but-safe count, so craftability checks treat them as unlimited stock. The
+        // resolver caps any single draw at the ingredient need, so the large figure never overflows
+        // a subtraction. Returns the map unchanged when the feature is off (hook null).
+        private static Dictionary<int, int> WithResearched(Dictionary<int, int> available)
+        {
+            var researched = RecipeResolver.ResearchedItemTypes?.Invoke();
+            if (researched != null)
+                foreach (int type in researched)
+                    available[type] = int.MaxValue / 4;
+            return available;
         }
 
         // Syncs the selected recipe's cached craftability from the master list. Used after the
@@ -662,13 +675,17 @@ namespace TerraStorage.Content.UI.Elements
             if (affected.Count == 0) return;
 
             var core = new CoreResolver(new TerrariaRecipeEnvironment(_availableStations, _availableConditions)) { MaxDepth = _recursionDepth };
-            var reachable = core.ComputeReachableTypes(current);
+            // Judge craftability against researched-inflated availability (a researched item is
+            // unlimited), while change detection above stays on physical counts. Otherwise a storage
+            // change demotes a researched-only recipe out of the craftable list.
+            var effective = WithResearched(new Dictionary<int, int>(current));
+            var reachable = core.ComputeReachableTypes(effective);
             var ingCache = new Dictionary<(int ctx, int group, int type, int stack), bool>();
             bool anyChanged = false;
             foreach (int i in affected)
             {
                 var (recipe, was) = _allRecipes[i];
-                bool now = core.IsRecipeCraftable(TerrariaRecipeEnvironment.ToCore(recipe), reachable, current, ingCache);
+                bool now = core.IsRecipeCraftable(TerrariaRecipeEnvironment.ToCore(recipe), reachable, effective, ingCache);
                 if (now != was)
                 {
                     _allRecipes[i] = (recipe, now);
