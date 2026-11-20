@@ -62,11 +62,6 @@ Items: {
 			Right-click a Terminal to bind.
 			'''
 	}
-
-	ResearchDisk: {
-		DisplayName: Research Disk
-		Tooltip: ""
-	}
 }
 
 Tiles: {
@@ -279,13 +274,6 @@ UI: {
 		Progress: Research progress: {0} / {1}
 		NotEnough: Not enough {0} in storage to finish researching it
 		Researched: Researched {0}
-		CondJourney: Only in Journey Mode
-		CondEnabled: Only with Research Duplication enabled
-	}
-
-	ResearchDisk: {
-		Desc: "[c/66DDFF:Research Disk]"
-		Hint: Insert in a Drive Bay to unlock the Terminal's Research tab (Journey Mode, single-player)
 	}
 
 	DriveBay: {

@@ -100,7 +100,7 @@ namespace TerraStorage.Tests
             SellValueHonoursTheConfiguredRate();
             DuplicateSellSelectionRespectsModeAndKeepCount();
             StationAutoPopulateCoversTheMostMissingStations();
-            ResearchDiskGatesAndSpawnAmounts();
+            ResearchGatesAndSpawnAmounts();
             ResearchProgressFromStorageArithmetic();
 
             Console.WriteLine($"\n=== {_pass} passed, {_fail} failed ===");
@@ -4722,7 +4722,7 @@ namespace TerraStorage.Tests
             Eq(Plan(4, new[] { 1 }), "", "AP-11 no candidates inserts nothing");
         }
 
-        private static void ResearchDiskGatesAndSpawnAmounts()
+        private static void ResearchGatesAndSpawnAmounts()
         {
             // TabVisible: every gate must hold. The three args are (featureEnabled, journeyMode,
             // singlePlayer). No research disk is required - a Journey world with the flag on is enough.

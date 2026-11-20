@@ -12,8 +12,8 @@ add-on. No prior design call existed, so these are mine - Ky should review befor
 1. **Enabled by the Journey world, not a physical key** (Ky's call, 2026-11-20): the Research tab
    appears in a Journey Mode world with the flag on - no disk required. The original design gated it on
    a `ResearchDisk` inserted in a Drive Bay; Ky judged "adding a disk to enable Journey features" dumb,
-   so the disk gate was dropped. The `ResearchDisk` item is now vestigial (it unlocks nothing) - pending
-   Ky's call on whether to delete the item + recipe or leave it as a harmless extra.
+   so the disk gate was dropped and the `ResearchDisk` item, its recipe, texture and l10n were deleted
+   outright (Ky: "we have no use for a ResearchDisk").
 2. **Gated three ways** (`ResearchRule.TabVisible`): a server config flag `EnableResearchDuplication`
    (**default OFF** - it duplicates items from nothing), a Journey Mode world, and **single-player only**
    (MP duplication must be server-authorised, which it is not yet). Same SP-only stance as the other
@@ -22,20 +22,18 @@ add-on. No prior design call existed, so these are mine - Ky should review befor
    because this tML targets Terraria 1.4.4.9 where research *is* the Creative sacrifice system - there
    is no tML `PlayerResearch` type. `FillListOfItemsThatCanBeObtainedInfinitely` gives exactly the
    fully-researched, duplicable set.
-4. **Recipe (needs Ky's eye):** craftable only in Journey Mode and only with the flag on, at the
-   Lunar Crafting Station, costing 1 Fragment of Solar + 1 Lunar Tablet Fragment + 10 Glass. Chosen so
-   it is a deliberate post-ML unlock, not free. Retune freely.
-5. **Texture is a placeholder** - `ResearchDisk.png` is a copy of the Tier-1 disk sprite. Needs real
-   art before release.
-6. **Interaction:** click = one to the cursor, Shift-click = a full stack to inventory, right-click =
+4. **No item, recipe or texture** (supersedes the original disk design): the feature is a Terminal tab,
+   not an item, so there is nothing to craft or draw. The `ResearchDisk` item, its Lunar-station recipe
+   and its placeholder sprite were all removed once the disk gate was dropped.
+5. **Interaction:** click = one to the cursor, Shift-click = a full stack to inventory, right-click =
    one to inventory. Search reuses `ItemSearchHelper`. The list is built once per tab open, not per
    frame.
-7. **One grid, not a Duplicate/Research toggle** (Ky's call): researched items show normally (click to
+6. **One grid, not a Duplicate/Research toggle** (Ky's call): researched items show normally (click to
    dupe); researchable-but-unfinished items show greyed with a `current/needed` badge and a progress
    tooltip. Clicking a greyed item finishes its research using copies pulled from the storage network
    (Ky: source = storage network; list = partially-researched + anything in storage). Extraction is
    refund-on-mismatch so no item is lost. Arithmetic is the tested `Common/ResearchProgressRule`.
-8. **Researched items as free crafting ingredients** (Ky's call): the Crafting tab treats Journey Mode
+7. **Researched items as free crafting ingredients** (Ky's call): the Crafting tab treats Journey Mode
    researched items as unlimited ingredients, so a recipe needing a researched item crafts without
    physical stock. My implementation calls, for Ky to review:
    - A separate flag `EnableResearchCrafting` (default OFF), and it also requires
