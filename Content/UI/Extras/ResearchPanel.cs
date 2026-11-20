@@ -39,7 +39,6 @@ namespace TerraStorage.Content.UI.Extras
             { Type = type; Complete = complete; Current = current; Needed = needed; }
         }
 
-        private readonly Func<bool> _hasResearchDisk;
         private readonly Func<bool> _freshPress;   // false on the click that opened the Terminal
         private readonly Func<IReadOnlyList<Guid>> _getDiskIds;
 
@@ -58,9 +57,8 @@ namespace TerraStorage.Content.UI.Extras
         private Rectangle _gridRect;
         private int _columns = 1;
 
-        public ResearchPanel(Func<bool> hasResearchDisk, Func<bool> freshPress, Func<IReadOnlyList<Guid>> getDiskIds)
+        public ResearchPanel(Func<bool> freshPress, Func<IReadOnlyList<Guid>> getDiskIds)
         {
-            _hasResearchDisk = hasResearchDisk;
             _freshPress = freshPress;
             _getDiskIds = getDiskIds;
         }
@@ -95,7 +93,14 @@ namespace TerraStorage.Content.UI.Extras
         {
             _all.Clear();
 
-            var sacrifices = Main.LocalPlayer.creativeTracker.ItemSacrifices;
+            // The tab can be built while the flag is on in a non-Journey world (it is only shown when
+            // the Journey gate holds), so the creative tracker may be absent. Guard rather than NRE.
+            var sacrifices = Main.LocalPlayer?.creativeTracker?.ItemSacrifices;
+            if (sacrifices == null)
+            {
+                _shown.Clear();
+                return;
+            }
             var catalog = CreativeItemSacrificesCatalog.Instance;
             var neededByType = catalog.SacrificeCountNeededByItemId;
 

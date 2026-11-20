@@ -396,7 +396,6 @@ namespace TerraStorage.Content.UI
 
             float researchHeight = _panelHeight - DisksContentY - 30f;
             _researchPanel = new ResearchPanel(
-                () => _terminal != null && _terminal.HasResearchDisk(),
                 () => _sawPressSinceOpen,
                 () => _connectedDiskIds);
             _researchPanel.Width.Set(-20, 1f);
@@ -992,9 +991,9 @@ namespace TerraStorage.Content.UI
                 SwitchTab(ActiveTab.Crafting);
 
             // Live-gate the Research tab. The flag can be toggled after load, so build the tab on
-            // demand; then show it only while Journey Mode + a research disk + single-player all hold.
-            // UIElement has no Visible in this tML, so show/hide by attaching/detaching the tab. If the
-            // gates lapse while it is open, fall back to Storage.
+            // demand; then show it only while Journey Mode + single-player hold. UIElement has no
+            // Visible in this tML, so show/hide by attaching/detaching the tab. If the gates lapse
+            // while it is open, fall back to Storage.
             if (RequisitionConfig.Instance?.EnableResearchDuplication == true)
                 EnsureResearchTab();
 
@@ -1003,7 +1002,6 @@ namespace TerraStorage.Content.UI
                 bool gatesHold = ResearchRule.TabVisible(
                     true,
                     Main.GameModeInfo.IsJourneyMode,
-                    _terminal != null && _terminal.HasResearchDisk(),
                     Main.netMode != NetmodeID.MultiplayerClient);
                 if (gatesHold && !_researchTabAttached)
                 {

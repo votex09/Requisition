@@ -4724,14 +4724,14 @@ namespace TerraStorage.Tests
 
         private static void ResearchDiskGatesAndSpawnAmounts()
         {
-            // TabVisible: every gate must hold. The four args are (featureEnabled, journeyMode,
-            // hasResearchDisk, singlePlayer).
-            IsTrue(ResearchRule.TabVisible(true, true, true, true), "RD-01 all gates on -> tab shows");
-            IsFalse(ResearchRule.TabVisible(false, true, true, true), "RD-02 feature flag off -> hidden");
-            IsFalse(ResearchRule.TabVisible(true, false, true, true), "RD-03 not Journey Mode -> hidden");
-            IsFalse(ResearchRule.TabVisible(true, true, false, true), "RD-04 no research disk -> hidden");
-            IsFalse(ResearchRule.TabVisible(true, true, true, false), "RD-05 multiplayer -> hidden");
-            IsFalse(ResearchRule.TabVisible(false, false, false, false), "RD-06 all gates off -> hidden");
+            // TabVisible: every gate must hold. The three args are (featureEnabled, journeyMode,
+            // singlePlayer). No research disk is required - a Journey world with the flag on is enough.
+            IsTrue(ResearchRule.TabVisible(true, true, true), "RD-01 all gates on -> tab shows");
+            IsFalse(ResearchRule.TabVisible(false, true, true), "RD-02 feature flag off -> hidden");
+            IsFalse(ResearchRule.TabVisible(true, false, true), "RD-03 not Journey Mode -> hidden");
+            IsFalse(ResearchRule.TabVisible(true, true, false), "RD-04 multiplayer -> hidden");
+            IsFalse(ResearchRule.TabVisible(false, false, false), "RD-05 all gates off -> hidden");
+            IsFalse(ResearchRule.TabVisible(true, false, false), "RD-06 journey but multiplayer -> hidden");
 
             // CanDuplicate: only fully-researched items.
             IsTrue(ResearchRule.CanDuplicate(true), "RD-07 a researched item can be duplicated");

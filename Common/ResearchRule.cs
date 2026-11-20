@@ -1,19 +1,18 @@
 namespace TerraStorage.Common
 {
-    // The decisions behind the Journey Mode research-duplication disk, kept free of Terraria so they
-    // can be tested. The disk lets a player read their researched items from the Terminal and spawn
-    // unlimited copies - a cheat-like feature, so it is gated hard: a server flag, a Journey Mode
-    // world, a research disk actually inserted in the network, and single-player only (in multiplayer
-    // the duplication would have to be server-authorised, which it is not yet).
+    // The decisions behind the Journey Mode research-duplication feature, kept free of Terraria so they
+    // can be tested. It lets a player read their researched items from the Terminal and spawn unlimited
+    // copies - a cheat-like feature, so it is gated: a server flag, a Journey Mode world, and
+    // single-player only (in multiplayer the duplication would have to be server-authorised, which it
+    // is not yet). No physical key is required - a Journey world with the flag on is enough.
     public static class ResearchRule
     {
         // Whether the Research tab should appear in the Terminal at all. Every gate must hold:
         //   featureEnabled  - the server config flag (default off: it duplicates items from nothing)
         //   journeyMode     - research only exists in a Journey Mode world
-        //   hasResearchDisk - a research disk is inserted in the Terminal's connected network
         //   singlePlayer    - multiplayer is not supported yet
-        public static bool TabVisible(bool featureEnabled, bool journeyMode, bool hasResearchDisk, bool singlePlayer)
-            => featureEnabled && journeyMode && hasResearchDisk && singlePlayer;
+        public static bool TabVisible(bool featureEnabled, bool journeyMode, bool singlePlayer)
+            => featureEnabled && journeyMode && singlePlayer;
 
         // Whether a particular item may be duplicated: it must be fully researched. The caller reads
         // that from the player's research state; this only states the rule so it is checked in one

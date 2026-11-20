@@ -9,14 +9,15 @@ Community request (via AudioForger, offered by FallenStar): a disk that reads th
 Mode research and duplicates researched items from inside the Terminal, like Magic Storage's research
 add-on. No prior design call existed, so these are mine - Ky should review before release.
 
-1. **Form = a dedicated `ResearchDisk` item inserted in a Drive Bay**, not a config-only toggle. The
-   request said "a Disc", and a physical key matches the mod's existing grammar (disks go in bays).
-   It is *not* a `StorageDiskBase` - it stores nothing, gets no GUID/DiskData - so it cannot pollute
-   the disk pipeline; the bay just accepts it in a slot and the Terminal detects it (`HasResearchDisk`).
-2. **Gated four ways** (`ResearchRule.TabVisible`): a server config flag `EnableResearchDuplication`
-   (**default OFF** - it duplicates items from nothing), a Journey Mode world, a research disk in the
-   network, and **single-player only** (MP duplication must be server-authorised, which it is not yet).
-   Same SP-only stance as the other Extras that move items.
+1. **Enabled by the Journey world, not a physical key** (Ky's call, 2026-11-20): the Research tab
+   appears in a Journey Mode world with the flag on - no disk required. The original design gated it on
+   a `ResearchDisk` inserted in a Drive Bay; Ky judged "adding a disk to enable Journey features" dumb,
+   so the disk gate was dropped. The `ResearchDisk` item is now vestigial (it unlocks nothing) - pending
+   Ky's call on whether to delete the item + recipe or leave it as a harmless extra.
+2. **Gated three ways** (`ResearchRule.TabVisible`): a server config flag `EnableResearchDuplication`
+   (**default OFF** - it duplicates items from nothing), a Journey Mode world, and **single-player only**
+   (MP duplication must be server-authorised, which it is not yet). Same SP-only stance as the other
+   Extras that move items.
 3. **Research source = the vanilla Creative unlock tracker** (`player.creativeTracker.ItemSacrifices`),
    because this tML targets Terraria 1.4.4.9 where research *is* the Creative sacrifice system - there
    is no tML `PlayerResearch` type. `FillListOfItemsThatCanBeObtainedInfinitely` gives exactly the
