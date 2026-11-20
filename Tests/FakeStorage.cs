@@ -115,6 +115,12 @@ namespace TerraStorage.Tests
 
         public FakeItem Nothing => null;
 
+        // Research-as-free-ingredients stand-in: types listed here are synthesised to cover a shortfall
+        // in ExtractStacks and recorded as synthesized handles, exactly as WorldCraftingStorage does,
+        // so the refund's withhold-synthesized path is testable without Terraria.
+        public readonly HashSet<int> SynthesizableTypes = new();
+        private readonly List<FakeItem> _synthesized = new();
+
         public int CountItem(int itemType)
             => _stacks.Where(s => s.Type == itemType).Sum(s => s.Count);
 
@@ -125,9 +131,20 @@ namespace TerraStorage.Tests
         {
             var withdrawal = new StackWithdrawal(this, itemType);
             var handles = NetworkWithdrawal.Drain(withdrawal, amount, int.MaxValue);
-            Log.Add($"extract {itemType}x{amount}->{withdrawal.TotalUnitsOf(handles)}");
-            return withdrawal.BuildItems(handles);
+            int got = withdrawal.TotalUnitsOf(handles);
+            Log.Add($"extract {itemType}x{amount}->{got}");
+            var items = withdrawal.BuildItems(handles);
+
+            if (got < amount && SynthesizableTypes.Contains(itemType))
+            {
+                var synth = new FakeItem { Type = itemType, Stack = amount - got, Mark = "synth" };
+                items.Add(synth);
+                _synthesized.Add(synth);
+            }
+            return items;
         }
+
+        public List<FakeItem> SynthesizedHandles() => _synthesized;
 
         // Takes back the stack this handle was stored as, and only when it can account for the whole
         // of it: one that grew past `count` holds units this run did not store. A handle with no

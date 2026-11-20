@@ -89,6 +89,8 @@ namespace TerraStorage.Tests
             AuthorizationIsWiredIntoTheHandlers();
             BandOfDoorIsPayableFromStacksThatStandAlone();
             SeparateStacksKeepTheirStateThroughARefund();
+            SynthesizedResearchIngredientIsNotRefunded();
+            SynthesizedResearchIngredientIsConsumedOnSuccess();
             BandOfDoorFixtureBuildsTheReportedPlan();
             NetworkDrainsInOneSweep();
             TakeBackRecoversTheRunsOwnStack();
@@ -2492,6 +2494,47 @@ namespace TerraStorage.Tests
             Check(kept == "own-a,own-b,own-c",
                 $"ID-04 and they are the player's own three, not the run's copies  [got {kept}]");
             Eq(withConjured.CountItem(IRON), 2, "ID-04a with the iron refunded");
+        }
+
+        // Research-as-free-ingredients: a synthesised researched unit is not the player's, so an
+        // aborted craft must not leave it in storage (that would be free duplication). The refund
+        // withholds synthesized handles in full.
+        private static void SynthesizedResearchIngredientIsNotRefunded()
+        {
+            Section("An aborted research-craft does not leave the synthesised item in storage");
+            const int RES = 40, IRON = 3, TARGET = 4, GOLD = 8;
+
+            // RES is researched (synthesizable) but not physically held; the first step is paid only
+            // by synthesising it. The second step needs GOLD, which is absent, so the craft aborts.
+            var storage = new FakeStorage().With(IRON, 2);
+            storage.SynthesizableTypes.Add(RES);
+
+            var chain = Steps(
+                (new[] { (RES, 1), (IRON, 2) }, TARGET, 1),
+                (new[] { (TARGET, 1), (GOLD, 1) }, 99, 1));
+            var made = new PlanExecutor<FakeItem>(storage).Run(chain, 1, new FakeStepProducer(chain));
+
+            Eq(storage.StackOf(made), 0, "RW-01 the unpayable chain produces nothing");
+            Eq(storage.CountItem(IRON), 2, "RW-02 the player's iron is refunded");
+            Eq(storage.CountItem(RES), 0, "RW-03 the synthesised researched item is NOT left in storage");
+        }
+
+        // The success path: a craft paid partly by a synthesised researched item completes, and the
+        // synthesised units are consumed (not stored), leaving the player's own stock untouched.
+        private static void SynthesizedResearchIngredientIsConsumedOnSuccess()
+        {
+            Section("A research-craft that succeeds consumes the synthesised ingredient, stores none of it");
+            const int RES = 40, IRON = 3, TARGET = 4;
+
+            var storage = new FakeStorage().With(IRON, 2);
+            storage.SynthesizableTypes.Add(RES);
+
+            var chain = Steps((new[] { (RES, 1), (IRON, 2) }, TARGET, 1));
+            var made = new PlanExecutor<FakeItem>(storage).Run(chain, 1, new FakeStepProducer(chain));
+
+            Eq(storage.StackOf(made), 1, "RW-04 the craft produces the target");
+            Eq(storage.CountItem(IRON), 0, "RW-05 the iron was consumed");
+            Eq(storage.CountItem(RES), 0, "RW-06 the synthesised researched item was consumed, not stored");
         }
 
 
