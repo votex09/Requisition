@@ -42,6 +42,9 @@
          without an Item or a disk, so the money and selection logic is the code the game runs. -->
     <Compile Include="..\Common\SellValueRule.cs" />
     <Compile Include="..\Common\DuplicateSellRule.cs" />
+    <!-- Which station items fill a Crafting Core's empty slots to cover the most missing stations:
+         the greedy set-cover without an Item or a disk. -->
+    <Compile Include="..\Common\StationAutoPopulateRule.cs" />
     <!-- Why a storage operation was refused: the wire codes, the decisions behind them, and the
          throttle that keeps a bulk denial to one line. Terraria-free so the runner executes the
          real mapping rather than a copy - the packet code around it cannot be compiled here. -->

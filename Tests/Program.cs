@@ -97,6 +97,7 @@ namespace TerraStorage.Tests
             DefragmentSweepMovesStacksWithoutLosingAny();
             SellValueHonoursTheConfiguredRate();
             DuplicateSellSelectionRespectsModeAndKeepCount();
+            StationAutoPopulateCoversTheMostMissingStations();
 
             Console.WriteLine($"\n=== {_pass} passed, {_fail} failed ===");
             if (_fail > 0)
@@ -4622,6 +4623,46 @@ namespace TerraStorage.Tests
             Eq(Sell(SellMatchMode.KeepBestPrefix, 0, (100, 0, 5), (100, 0, 5))
                 .Aggregate("", (a, i) => a + i), "1", "DS-09 keepCount 0 clamps to 1");
             Eq(Sell(SellMatchMode.ExactMatchesOnly, 1).Count, 0, "DS-10 empty input sells nothing");
+        }
+
+        // ---- Scenario: filling a Crafting Core's station slots covers the most missing stations ----
+        private static void StationAutoPopulateCoversTheMostMissingStations()
+        {
+            static string Plan(int freeSlots, int[] missing, params (int type, int[] tiles, int rare, int val)[] cands)
+            {
+                var cs = new List<StationCandidate>();
+                foreach (var c in cands) cs.Add(new StationCandidate(c.type, c.tiles, c.rare, c.val));
+                var plan = StationAutoPopulateRule.PlanInsertions(cs, missing, freeSlots);
+                return string.Join(",", plan);
+            }
+
+            // A single station that provides the one missing tile is picked.
+            Eq(Plan(1, new[] { 100 }, (5000, new[] { 100 }, 0, 10)), "5000",
+                "AP-01 the only covering station is inserted");
+            // A candidate that covers no missing tile is never taken.
+            Eq(Plan(1, new[] { 100 }, (5001, new[] { 200 }, 9, 999)), "",
+                "AP-02 a station for a tile we already have is not inserted");
+            // Greedy: the station covering two missing tiles is taken before one covering a single tile.
+            Eq(Plan(2, new[] { 1, 2, 3 }, (900, new[] { 1 }, 0, 0), (901, new[] { 2, 3 }, 0, 0)), "901,900",
+                "AP-03 widest coverage first, then the leftover");
+            // Free slots cap the plan.
+            Eq(Plan(1, new[] { 1, 2, 3 }, (900, new[] { 1 }, 0, 0), (901, new[] { 2, 3 }, 0, 0)), "901",
+                "AP-04 one free slot takes only the widest cover");
+            // Coverage tie broken by rarity, then value.
+            Eq(Plan(1, new[] { 7 }, (700, new[] { 7 }, 1, 500), (701, new[] { 7 }, 3, 1)), "701",
+                "AP-05 equal coverage prefers the rarer station");
+            Eq(Plan(1, new[] { 7 }, (700, new[] { 7 }, 2, 500), (701, new[] { 7 }, 2, 900)), "701",
+                "AP-06 equal coverage and rarity prefers the more valuable station");
+            // Duplicate item types collapse to one entry (one of each station item is enough).
+            Eq(Plan(4, new[] { 42 }, (800, new[] { 42 }, 0, 0), (800, new[] { 42 }, 0, 0)), "800",
+                "AP-07 the same station type is only inserted once");
+            // Stops once every missing tile is covered; does not fill remaining slots with redundant stations.
+            Eq(Plan(4, new[] { 1, 2 }, (600, new[] { 1, 2 }, 0, 0), (601, new[] { 1 }, 0, 0)), "600",
+                "AP-08 stops when all missing tiles are covered");
+            // Edge cases.
+            Eq(Plan(0, new[] { 1 }, (900, new[] { 1 }, 0, 0)), "", "AP-09 no free slots inserts nothing");
+            Eq(Plan(4, new int[0], (900, new[] { 1 }, 0, 0)), "", "AP-10 nothing missing inserts nothing");
+            Eq(Plan(4, new[] { 1 }), "", "AP-11 no candidates inserts nothing");
         }
 
         private static void Check(bool cond, string name)
