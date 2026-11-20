@@ -95,6 +95,8 @@ namespace TerraStorage.Tests
             RefundKeepsThePlayersStackNotTheLastOne();
             AStateBoundaryEndsTheDrawWithinOneDisk();
             DefragmentSweepMovesStacksWithoutLosingAny();
+            SellValueHonoursTheConfiguredRate();
+            DuplicateSellSelectionRespectsModeAndKeepCount();
 
             Console.WriteLine($"\n=== {_pass} passed, {_fail} failed ===");
             if (_fail > 0)
@@ -4558,6 +4560,70 @@ namespace TerraStorage.Tests
 
         private static void Section(string title) => Console.WriteLine($"-- {title}");
 
+        // ---- Scenario: the sell-value money rule (Ky's spec) ----
+        private static void SellValueHonoursTheConfiguredRate()
+        {
+            // Worthless gear (NPC value 0 or 1) sells for nothing at any rate below full.
+            Eq(SellValueRule.For(0, 20), 0L, "SV-01 value 0 at 20% pays 0");
+            Eq(SellValueRule.For(1, 20), 0L, "SV-02 value 1 at 20% pays 0");
+            Eq(SellValueRule.For(1, 50), 0L, "SV-03 value 1 at 50% pays 0");
+            // At 100% the item is worth exactly its value, no discount, no floor override.
+            Eq(SellValueRule.For(1, 100), 1L, "SV-04 value 1 at 100% pays full (1)");
+            Eq(SellValueRule.For(0, 100), 0L, "SV-05 value 0 at 100% pays 0");
+            Eq(SellValueRule.For(100, 100), 100L, "SV-06 value 100 at 100% pays full");
+            // A rate above 100 is treated as full (the slider caps at 100 anyway).
+            Eq(SellValueRule.For(100, 150), 100L, "SV-07 rate above 100 pays full");
+            // Ordinary discount.
+            Eq(SellValueRule.For(100, 20), 20L, "SV-08 value 100 at 20% pays 20");
+            Eq(SellValueRule.For(10, 50), 5L, "SV-09 value 10 at 50% pays 5");
+            // Floor at 1 copper for cheap-but-not-worthless gear, including a 0% rate.
+            Eq(SellValueRule.For(100, 0), 1L, "SV-10 value 100 at 0% floors at 1");
+            Eq(SellValueRule.For(3, 20), 1L, "SV-11 value 3 at 20% (0.6) floors at 1");
+            Eq(SellValueRule.For(2, 20), 1L, "SV-12 value 2 at 20% (0.4) floors at 1");
+            // Truncation toward zero, then the floor.
+            Eq(SellValueRule.For(7, 50), 3L, "SV-13 value 7 at 50% truncates 3.5 to 3");
+        }
+
+        // ---- Scenario: which duplicate copies a sell keeps vs sells ----
+        private static void DuplicateSellSelectionRespectsModeAndKeepCount()
+        {
+            static List<int> Sell(SellMatchMode mode, int keep, params (int type, int prefix, int value)[] items)
+            {
+                var cs = items.Select(i => new SellCandidate(i.type, i.prefix, i.value)).ToList();
+                return DuplicateSellRule.IndicesToSell(cs, mode, keep);
+            }
+
+            // KeepBestPrefix keeps the highest-value copy of each type.
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 1, (100, 0, 50), (100, 1, 80), (100, 2, 30))
+                .Aggregate("", (a, i) => a + i), "02", "DS-01 keep best prefix keeps the 80, sells the other two");
+            // Keep 2 of three sells only the lowest-value one.
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 2, (100, 0, 50), (100, 1, 80), (100, 2, 30))
+                .Aggregate("", (a, i) => a + i), "2", "DS-02 keep 2 sells the cheapest");
+            // Ties keep the earlier scan position (stable).
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 1, (100, 0, 50), (100, 1, 50))
+                .Aggregate("", (a, i) => a + i), "1", "DS-03 equal values keep the first, sell the second");
+
+            // KeepFirstFound keeps the first keepCount in scan order regardless of value.
+            Eq(Sell(SellMatchMode.KeepFirstFound, 1, (100, 0, 50), (100, 1, 80), (100, 2, 30))
+                .Aggregate("", (a, i) => a + i), "12", "DS-04 keep first found keeps idx0, sells the rest");
+
+            // ExactMatchesOnly keeps up to keepCount of each exact type+prefix.
+            Eq(Sell(SellMatchMode.ExactMatchesOnly, 1, (100, 0, 50), (100, 0, 50), (100, 1, 50))
+                .Aggregate("", (a, i) => a + i), "1", "DS-05 exact matches sells the surplus of the identical pair only");
+            Eq(Sell(SellMatchMode.ExactMatchesOnly, 2, (100, 0, 5), (100, 0, 5), (100, 0, 5))
+                .Aggregate("", (a, i) => a + i), "2", "DS-06 exact matches keep 2 of three identical");
+
+            // Multiple types are grouped independently.
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 1, (100, 0, 1), (100, 0, 2), (100, 0, 3), (200, 0, 1), (200, 0, 2))
+                .Aggregate("", (a, i) => a + i), "013", "DS-07 each type keeps its best, sells the rest");
+
+            // Edge cases: nothing to sell, and a keepCount below 1 is clamped to 1.
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 1, (100, 0, 5)).Count, 0, "DS-08 a lone copy is never sold");
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 0, (100, 0, 5), (100, 0, 5))
+                .Aggregate("", (a, i) => a + i), "1", "DS-09 keepCount 0 clamps to 1");
+            Eq(Sell(SellMatchMode.ExactMatchesOnly, 1).Count, 0, "DS-10 empty input sells nothing");
+        }
+
         private static void Check(bool cond, string name)
         {
             if (cond) { _pass++; Console.WriteLine($"   PASS  {name}"); }
@@ -4565,6 +4631,7 @@ namespace TerraStorage.Tests
         }
 
         private static void Eq(int actual, int expected, string name) => Check(actual == expected, $"{name}  [expected {expected}, got {actual}]");
+        private static void Eq(long actual, long expected, string name) => Check(actual == expected, $"{name}  [expected {expected}, got {actual}]");
         private static void Eq(string actual, string expected, string name) => Check(actual == expected, $"{name}  [expected {expected}, got {actual}]");
         private static void IsTrue(bool c, string n) => Check(c, n);
         private static void IsFalse(bool c, string n) => Check(!c, n);

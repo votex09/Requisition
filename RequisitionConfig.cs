@@ -1,8 +1,8 @@
-using System;
 using System.ComponentModel;
 using Newtonsoft.Json;
 using Terraria.ModLoader;
 using Terraria.ModLoader.Config;
+using TerraStorage.Common;
 using TerraStorage.Content.UI.Elements;
 
 namespace TerraStorage
@@ -43,14 +43,7 @@ namespace TerraStorage
         public int SellValuePercent { get; set; }
 
         public static long SellValueFor(int itemValue)
-        {
-            int pct = Instance?.SellValuePercent ?? 20;
-            if (pct >= 100)
-                return itemValue;
-            if (itemValue <= 1)
-                return 0;
-            return Math.Max(1, (long)(itemValue * pct / 100f));
-        }
+            => SellValueRule.For(itemValue, Instance?.SellValuePercent ?? 20);
 
         [DefaultValue(true)]
         public bool EnableSmartOverflow { get; set; }

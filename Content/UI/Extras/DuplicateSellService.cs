@@ -194,53 +194,23 @@ namespace TerraStorage.Content.UI.Extras
 
         private static List<Candidate> SelectToSell(List<Candidate> candidates, SellMode mode, int keepCount)
         {
-            if (keepCount < 1)
-                keepCount = 1;
-            var sold = new List<Candidate>();
-
-            if (mode == SellMode.ExactMatchesOnly)
-            {
-                // Keep up to keepCount copies of each exact type+prefix, sell the rest.
-                var seen = new Dictionary<(int, int), int>();
-                foreach (var c in candidates)
-                {
-                    var key = (c.Type, c.Prefix);
-                    seen.TryGetValue(key, out int n);
-                    seen[key] = n + 1;
-                    if (n >= keepCount)
-                        sold.Add(c);
-                }
-                return sold;
-            }
-
-            // Group by type; keep up to keepCount, sell the rest.
-            var groups = new Dictionary<int, List<Candidate>>();
-            foreach (var c in candidates)
-            {
-                if (!groups.TryGetValue(c.Type, out var g))
-                    groups[c.Type] = g = new List<Candidate>();
-                g.Add(c);
-            }
-
-            foreach (var g in groups.Values)
-            {
-                if (g.Count <= keepCount)
-                    continue;
-
-                // KeepBestPrefix keeps the highest-value copies (stable: ties keep first found);
-                // KeepFirstFound keeps the first keepCount in scan order.
-                List<Candidate> ordered = mode == SellMode.KeepBestPrefix
-                    ? g.Select((c, idx) => (c, idx))
-                        .OrderByDescending(x => x.c.Value).ThenBy(x => x.idx)
-                        .Select(x => x.c).ToList()
-                    : g;
-
-                for (int i = keepCount; i < ordered.Count; i++)
-                    sold.Add(ordered[i]);
-            }
-
-            return sold;
+            // The decision lives in the Terraria-free DuplicateSellRule so it can be unit-tested
+            // without an Item or a disk. This maps Candidates to (type, prefix, value) triples and
+            // back. The caller only removes the returned stacks and totals them, so the order the
+            // indices come back in does not matter.
+            var triples = candidates
+                .Select(c => new SellCandidate(c.Type, c.Prefix, c.Value))
+                .ToList();
+            var indices = DuplicateSellRule.IndicesToSell(triples, MapMode(mode), keepCount);
+            return indices.Select(i => candidates[i]).ToList();
         }
+
+        private static SellMatchMode MapMode(SellMode mode) => mode switch
+        {
+            SellMode.KeepFirstFound => SellMatchMode.KeepFirstFound,
+            SellMode.ExactMatchesOnly => SellMatchMode.ExactMatchesOnly,
+            _ => SellMatchMode.KeepBestPrefix,
+        };
 
         private static void GiveCoins(Player player, long totalCopper)
         {
