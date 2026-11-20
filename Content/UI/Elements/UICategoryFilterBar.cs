@@ -417,7 +417,15 @@ namespace TerraStorage.Content.UI.Elements
             float btnSize = dims.Height;
             int columns = Math.Max(1, (int)(dims.Width / btnSize));
 
-            for (int i = 0; i < CategoryCount; i++)
+            // The three parallel lists are always built in lockstep and _enabled is sized to their
+            // count in the constructor, so these are equal by construction. Bound the draw by the
+            // shortest anyway: an IndexOutOfRange here is silently caught by tML mid-draw and takes
+            // the cursor and every UI layer below it with it (the exact failure the original addon
+            // hit via its IL detour). Drawing a few fewer buttons beats nuking the whole interface.
+            int count = Math.Min(CategoryCount, _enabled.Length);
+            count = Math.Min(count, Math.Min(_activeCategoryIcons.Count, _activeCategoryTooltips.Count));
+
+            for (int i = 0; i < count; i++)
             {
                 int col = i % columns;
                 int row = i / columns;
