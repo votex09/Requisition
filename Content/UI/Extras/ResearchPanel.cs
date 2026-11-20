@@ -350,9 +350,10 @@ namespace TerraStorage.Content.UI.Extras
 
                     if (!shown.Complete)
                     {
-                        // Grey the icon out and badge the research progress so unresearched items read
-                        // as "not yet duplicable".
-                        UIDrawHelpers.DrawSolidRect(sb, cell, new Color(0, 0, 0, 130));
+                        // Grey the icon out with the SAME rounded slot texture (a dark tint), not a
+                        // flat square, so the shading keeps the slot's squircle shape. Then badge the
+                        // research progress so unresearched items read as "not yet duplicable".
+                        Utils.DrawInvBG(sb, cell, new Color(20, 20, 30) * 0.62f);
                         string prog = shown.Current + "/" + shown.Needed;
                         var ps = FontAssets.MouseText.Value.MeasureString(prog) * 0.55f;
                         Utils.DrawBorderString(sb, prog,
