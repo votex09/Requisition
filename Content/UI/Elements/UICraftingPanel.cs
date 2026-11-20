@@ -167,8 +167,9 @@ namespace TerraStorage.Content.UI.Elements
 
         // Precomputed per-ingredient data for draw (avoids per-frame CountItem + Any calls).
         // text is the "have/needed" display string, rebuilt in RebuildIngredientCache so the
-        // draw loop never interpolates per frame.
-        private readonly Dictionary<int, (int totalHave, int needed, bool hasRecipe, bool isGroup, bool satisfiable, string text)> _ingredientCache = new();
+        // draw loop never interpolates per frame. isResearched marks a Journey Mode researched
+        // ingredient (research-as-free-ingredients on) so the draw shows an infinity sign.
+        private readonly Dictionary<int, (int totalHave, int needed, bool hasRecipe, bool isGroup, bool satisfiable, bool isResearched, string text)> _ingredientCache = new();
 
         // Scratch for the detail draw loop, so one square is drawn per distinct ingredient type.
         private readonly HashSet<int> _drawnIngredientTypes = new();
@@ -1018,6 +1019,16 @@ namespace TerraStorage.Content.UI.Elements
             // count. The core also folds duplicate slots of one item into a single view, so the
             // needed figure here is the recipe's real total for that item.
             var available = StorageWorldSystem.Instance.GetItemCounts(_diskIds);
+
+            // Research-as-free-ingredients: a researched item is unlimited for crafting, so fold it
+            // into the availability pool (the resolver caps a draw at the need, so a huge figure is
+            // safe) and remember which types are researched so the draw shows an infinity sign. The
+            // hook is null unless the feature is on (flag + Journey Mode + single-player).
+            var researched = RecipeResolver.ResearchedItemTypes?.Invoke();
+            if (researched != null)
+                foreach (int type in researched)
+                    available[type] = int.MaxValue / 2;
+
             var core = new CoreResolver(new TerrariaRecipeEnvironment(_availableStations, _availableConditions))
                 { MaxDepth = _recursionDepth };
             var coreRecipe = TerrariaRecipeEnvironment.ToCore(_selectedRecipe);
@@ -1025,12 +1036,15 @@ namespace TerraStorage.Content.UI.Elements
             // The "have/needed" string is built here so the draw loop reads instead of interpolating.
             foreach (var view in core.ComputeIngredientPreview(coreRecipe, available, _craftAmount))
             {
+                bool isResearched = researched != null && researched.Contains(view.Type);
                 bool craftableShortfall = view.TotalHave < view.Needed && view.Satisfiable;
-                string text = craftableShortfall
-                    ? $"{view.Needed}/{view.Needed}"
-                    : $"{view.TotalHave}/{view.Needed}";
+                string text = isResearched
+                    ? "\u221e"
+                    : craftableShortfall
+                        ? $"{view.Needed}/{view.Needed}"
+                        : $"{view.TotalHave}/{view.Needed}";
                 _ingredientCache[view.Type] =
-                    (view.TotalHave, view.Needed, view.HasRecipe, view.IsGroup, view.Satisfiable, text);
+                    (view.TotalHave, view.Needed, view.HasRecipe, view.IsGroup, view.Satisfiable, isResearched, text);
             }
         }
 
@@ -2112,6 +2126,7 @@ namespace TerraStorage.Content.UI.Elements
                 int totalHave = cached.totalHave;
                 bool hasRecipe = cached.hasRecipe;
                 bool isGroup = cached.isGroup;
+                bool isResearched = cached.isResearched;
 
                 // Short on this ingredient, but the shared pool can still sub-craft the rest: show it
                 // as satisfiable (orange need/need) instead of a blocking red shortfall. Red is
@@ -2122,7 +2137,8 @@ namespace TerraStorage.Content.UI.Elements
                 bool craftableShortfall = totalHave < needed && cached.satisfiable;
 
                 Color countColor;
-                if (totalHave >= needed)      countColor = Color.LightGreen;
+                if (isResearched)             countColor = Color.LightGreen; // unlimited via research
+                else if (totalHave >= needed) countColor = Color.LightGreen;
                 else if (craftableShortfall)  countColor = Color.Orange;
                 else                          countColor = Color.IndianRed;
 

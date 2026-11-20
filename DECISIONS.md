@@ -46,9 +46,9 @@ add-on. No prior design call existed, so these are mine - Ky should review befor
    - **Duplication guard**: a synthesised unit is not the player's, so an aborted craft must not refund
      it into storage. `ICraftingStorage.SynthesizedHandles()` (empty by default) lets `RefundLedger`
      withhold those handles in full. Covered by tests RW-01..06 (abort leaves none; success consumes it).
-   - **Known gap**: the Crafting tab's ingredient *display* still counts physical stock only, so a
-     researched ingredient may show as missing/red even though the craft succeeds. Not yet wired; flag
-     to Ky whether to reconcile the display.
+   - **Ingredient display reconciled**: the Crafting tab's ingredient preview folds researched types
+     into its availability pool and draws an infinity sign (`∞`, U+221E) in green for a researched
+     ingredient instead of a `have/needed` count, so the preview matches the craft that now succeeds.
 
 ## P5 — Crafting-Core auto-populate integration (2026-11-20)
 
