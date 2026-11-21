@@ -1,4 +1,13 @@
 # Requisition Changelog
+## [0.5.21]
+
+### Fixed
+- **A disk upgrade that ran out of materials no longer duplicates items.** When an upgrade crafted one of its own ingredients (smelting ore into bars, say) and then found it was still short on something else, it refunded the crafted bars but not the ore they were made from — so a refused upgrade still quietly turned ore into free bars. A refused upgrade now leaves your storage exactly as it found it
+- **Disk recovery no longer strands a disk's data.** Recovering a lost disk onto a replacement that already held its own disk left the original disk's contents orphaned — a phantom entry in the recovery list with nothing pointing at it. Recovery now requires a blank replacement disk
+- **Favorited recipes now follow the right recipe.** Favorites were remembered by a recipe's position in the list, which shifts when you add or remove mods, so a favorite could quietly end up pointing at a different recipe. They are now remembered by what the recipe makes and what it needs
+- **A crash can no longer corrupt your most recent storage backup.** Backups are now written to a temporary file and swapped into place, so a crash or a full disk partway through a save leaves the previous backup intact instead of truncating it
+- **A corrupt or hand-edited save with a bad disk tier no longer crashes on load.** It now falls back to a valid tier instead of throwing during world load
+
 ## [0.5.20]
 
 ### Fixed
