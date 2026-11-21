@@ -673,6 +673,14 @@ namespace TerraStorage.Helpers
 
             public Item Nothing => new Item();
 
+            public Item PlainHandle(int itemType, int count)
+            {
+                var item = new Item();
+                item.SetDefaults(itemType);
+                item.stack = count;
+                return item;
+            }
+
             public int CountItem(int itemType) => StorageWorldSystem.Instance.CountItem(_diskList, itemType);
 
             public List<Item> ExtractStacks(int itemType, int amount)
@@ -716,19 +724,25 @@ namespace TerraStorage.Helpers
             var storage = new WorldCraftingStorage(diskList);
 
             var consumer = new MaterialConsumer<Item>(storage,
-                (itemType, need) => CraftShortfall(itemType, need, diskList, availableStations, availableConditions));
+                (itemType, need, basesOut) => CraftShortfall(itemType, need, diskList, availableStations, availableConditions, basesOut));
 
             return consumer.TryConsume(materials);
         }
 
         // Produces `need` of a material the network is short of. A plan with no steps is a direct
         // extract, which cannot be right here: we are only asked once storage holds less than `need`.
+        // Reports the plan's base ingredients into basesOut so the caller can put them back if a
+        // later material makes the whole list fail; ExecutePlan consumes exactly these from storage.
         private static Item CraftShortfall(int itemType, int need, List<Guid> diskList,
-            HashSet<int> availableStations, HashSet<CraftingCondition> availableConditions)
+            HashSet<int> availableStations, HashSet<CraftingCondition> availableConditions,
+            Dictionary<int, int> basesOut)
         {
             var plan = Resolve(itemType, need, diskList, availableStations, availableConditions);
             if (plan == null || !plan.IsFeasible || plan.Steps.Count == 0)
                 return new Item();
+
+            foreach (var kvp in plan.BaseMaterialsRequired)
+                basesOut[kvp.Key] = kvp.Value;
 
             return ExecutePlan(plan, diskList);
         }

@@ -34,6 +34,11 @@ namespace TerraStorage.Helpers.Resolver
         // 0 for an empty handle.
         int StackOf(TItem item);
 
+        // A plain handle for `count` units of `itemType`, for putting back a base ingredient a
+        // shortfall-craft consumed. Plain (no per-instance state) because the craft drew a plain
+        // stack of it, so interchangeable units are what a refund of base ingredients returns.
+        TItem PlainHandle(int itemType, int count);
+
         // Splits `count` units off, returning a handle for them and leaving `item` describing the
         // rest. Only called with 0 < count < StackOf(item).
         TItem SplitOff(TItem item, int count);
@@ -256,14 +261,25 @@ namespace TerraStorage.Helpers.Resolver
     public class MaterialConsumer<TItem>
     {
         private readonly ICraftingStorage<TItem> _storage;
-        private readonly Func<int, int, TItem> _craftShortfall;
+        private readonly Func<int, int, Dictionary<int, int>, TItem> _craftShortfall;
 
-        // craftShortfall(itemType, totalNeeded) crafts the material and returns what was produced,
-        // or Nothing when the craft is impossible. It is asked for the FULL need, not the
-        // shortfall: a resolver asked for `need - have` rebuilds its pool from all of storage,
-        // sees the stock the caller already subtracted, and reports a direct extract with no
-        // steps - feasible, free, and wrong.
-        public MaterialConsumer(ICraftingStorage<TItem> storage, Func<int, int, TItem> craftShortfall)
+        // Base ingredients the shortfall-crafts consumed, and the last crafted handle plus its count,
+        // so a failed transaction is undone in full: the bases go back and the crafted shortfall is
+        // withheld from the refund rather than handed back on top of the ingredients it was made from.
+        // Without this, a craft that succeeds then a later material that fails leaves the crafted
+        // units in storage and the base ingredients gone - a duplication.
+        private readonly List<(int itemType, int count)> _basesSpent = new();
+        private TItem _lastCraftedHandle;
+        private int _lastCraftedCount;
+
+        // craftShortfall(itemType, totalNeeded, basesOut) crafts the material and returns what was
+        // produced, or Nothing when the craft is impossible. It is asked for the FULL need, not the
+        // shortfall: a resolver asked for `need - have` rebuilds its pool from all of storage, sees
+        // the stock the caller already subtracted, and reports a direct extract with no steps -
+        // feasible, free, and wrong. It reports into basesOut the base ingredients it consumed from
+        // storage, so a later failure can put them back.
+        public MaterialConsumer(ICraftingStorage<TItem> storage,
+            Func<int, int, Dictionary<int, int>, TItem> craftShortfall)
         {
             _storage = storage;
             _craftShortfall = craftShortfall;
@@ -280,28 +296,56 @@ namespace TerraStorage.Helpers.Resolver
 
                 if (!TryStockUp(itemType, needed))
                 {
-                    ledger.Refund();
+                    Abort(ledger);
                     return false;
                 }
 
                 if (ledger.TryTakeExact(itemType, needed))
+                {
+                    // The shortfall this material needed was conjured by a craft, not owned. Mark it
+                    // so a later failure withholds it from the refund instead of handing it back on
+                    // top of the base ingredients it was made from. Only the crafted part is conjured:
+                    // the stock that was already there belongs to the player.
+                    if (_lastCraftedHandle != null)
+                        ledger.MarkConjured(_lastCraftedHandle, itemType, _lastCraftedCount);
                     continue;
+                }
 
-                ledger.Refund();
+                Abort(ledger);
                 return false;
             }
 
             return true;
         }
 
+        // Puts back the materials the ledger holds, then the base ingredients the shortfall-crafts
+        // consumed. Refund first: the materials are units still held by the ledger, the bases are
+        // units already gone from storage, and both together restore the start state exactly.
+        private void Abort(RefundLedger<TItem> ledger)
+        {
+            ledger.Refund();
+            foreach (var (baseType, baseCount) in _basesSpent)
+            {
+                if (baseCount > 0)
+                    _storage.Insert(_storage.PlainHandle(baseType, baseCount));
+            }
+            _basesSpent.Clear();
+        }
+
         // Brings storage up to `needed` of this material, crafting the shortfall if there is one.
+        // A craft records the base ingredients it consumed and, when its product lands, the handle it
+        // produced, so a later failure restores the bases and withholds the crafted units.
         private bool TryStockUp(int itemType, int needed)
         {
+            _lastCraftedHandle = default;
+            _lastCraftedCount = 0;
+
             int have = _storage.CountItem(itemType);
             if (have >= needed)
                 return true;
 
-            TItem crafted = _craftShortfall(itemType, needed);
+            var bases = new Dictionary<int, int>();
+            TItem crafted = _craftShortfall(itemType, needed, bases);
             if (_storage.StackOf(crafted) <= 0)
                 return false;
 
@@ -310,16 +354,32 @@ namespace TerraStorage.Helpers.Resolver
             // can still put back everything earlier materials cost.
             int craftedStack = _storage.StackOf(crafted);
             int leftover = _storage.Insert(crafted);
-            if (leftover <= 0)
-                return true;
+            if (leftover > 0)
+            {
+                // Take back the part that did land, so the refund cannot be blocked by a product the
+                // caller is about to abandon anyway. The bases the craft spent are still owed back.
+                int stored = craftedStack - leftover;
+                if (stored > 0)
+                    StorageRecovery.TakeBack(_storage, crafted, itemType, stored);
+                AccumulateBases(bases);
+                return false;
+            }
 
-            // Take back the part that did land, so the refund cannot be blocked by a product the
-            // caller is about to abandon anyway.
-            int stored = craftedStack - leftover;
-            if (stored > 0)
-                StorageRecovery.TakeBack(_storage, crafted, itemType, stored);
+            // The craft conjured its product from the bases it spent. Record both so a later failure
+            // restores the bases and withholds the crafted units from the refund.
+            _lastCraftedHandle = crafted;
+            _lastCraftedCount = craftedStack;
+            AccumulateBases(bases);
+            return true;
+        }
 
-            return false;
+        private void AccumulateBases(Dictionary<int, int> bases)
+        {
+            foreach (var kvp in bases)
+            {
+                if (kvp.Value > 0)
+                    _basesSpent.Add((kvp.Key, kvp.Value));
+            }
         }
     }
 

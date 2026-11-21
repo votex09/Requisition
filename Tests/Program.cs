@@ -1868,20 +1868,20 @@ namespace TerraStorage.Tests
             const int IRON = 1, GOLD = 2, GLASS = 3, SAND = 4;
 
             var stocked = new FakeStorage().With(IRON, 10).With(GOLD, 5);
-            var neverCrafts = new MaterialConsumer<FakeItem>(stocked, (type, need) => null);
+            var neverCrafts = new MaterialConsumer<FakeItem>(stocked, (type, need, bases) => null);
             IsTrue(neverCrafts.TryConsume(new[] { (IRON, 10), (GOLD, 5) }), "TX-01 a fully stocked list is consumed");
             Eq(stocked.CountItem(IRON), 0, "TX-01a iron consumed exactly");
             Eq(stocked.CountItem(GOLD), 0, "TX-01b gold consumed exactly");
 
             var shortByOne = new FakeStorage().With(IRON, 9);
-            var noCraft = new MaterialConsumer<FakeItem>(shortByOne, (type, need) => null);
+            var noCraft = new MaterialConsumer<FakeItem>(shortByOne, (type, need, bases) => null);
             IsFalse(noCraft.TryConsume(new[] { (IRON, 10) }), "TX-02 one unit short is refused");
             Eq(shortByOne.CountItem(IRON), 9, "TX-02a nothing was consumed");
 
             // The blame case behind issue 01: the first material is taken before the second is
             // known to be missing, so it has to come back.
             var secondMissing = new FakeStorage().With(IRON, 10).With(GOLD, 4);
-            var partial = new MaterialConsumer<FakeItem>(secondMissing, (type, need) => null);
+            var partial = new MaterialConsumer<FakeItem>(secondMissing, (type, need, bases) => null);
             IsFalse(partial.TryConsume(new[] { (IRON, 10), (GOLD, 5) }), "TX-03 a later shortfall refuses the whole list");
             Eq(secondMissing.CountItem(IRON), 10, "TX-03a the first material was refunded");
             Eq(secondMissing.CountItem(GOLD), 4, "TX-03b the second material is untouched");
@@ -1891,10 +1891,11 @@ namespace TerraStorage.Tests
             // report a free direct extract.
             var craftable = new FakeStorage().With(GLASS, 4).With(SAND, 20);
             var craftRequests = new List<(int type, int need)>();
-            var crafting = new MaterialConsumer<FakeItem>(craftable, (type, need) =>
+            var crafting = new MaterialConsumer<FakeItem>(craftable, (type, need, bases) =>
             {
                 craftRequests.Add((type, need));
                 craftable.ExtractStacks(SAND, 12);
+                bases[SAND] = 12;
                 return new FakeItem { Type = GLASS, Stack = 6 };
             });
             IsTrue(crafting.TryConsume(new[] { (GLASS, 10) }), "TX-04 a craftable shortfall is crafted and consumed");
@@ -1903,7 +1904,7 @@ namespace TerraStorage.Tests
             Eq(craftable.CountItem(GLASS), 0, "TX-04c all ten glass were consumed");
 
             var uncraftable = new FakeStorage().With(IRON, 10).With(GLASS, 0);
-            var craftFails = new MaterialConsumer<FakeItem>(uncraftable, (type, need) => null);
+            var craftFails = new MaterialConsumer<FakeItem>(uncraftable, (type, need, bases) => null);
             IsFalse(craftFails.TryConsume(new[] { (IRON, 10), (GLASS, 1) }), "TX-05 an impossible craft refuses the list");
             Eq(uncraftable.CountItem(IRON), 10, "TX-05a the paid material was refunded");
 
@@ -1913,15 +1914,31 @@ namespace TerraStorage.Tests
             var full = new FakeStorage().With(IRON, 10);
             full.Capacity = 10;
             var craftsIntoFullStorage = new MaterialConsumer<FakeItem>(full,
-                (type, need) => new FakeItem { Type = GLASS, Stack = need });
+                (type, need, bases) => new FakeItem { Type = GLASS, Stack = need });
             IsFalse(craftsIntoFullStorage.TryConsume(new[] { (IRON, 10), (GLASS, 20) }), "TX-06 an unstorable craft refuses the list");
             Eq(full.CountItem(IRON), 10, "TX-06a the paid material was refunded");
             Eq(full.CountItem(GLASS), 0, "TX-06b the partial insert was taken back");
 
             var skipping = new FakeStorage().With(IRON, 10);
-            var skipper = new MaterialConsumer<FakeItem>(skipping, (type, need) => null);
+            var skipper = new MaterialConsumer<FakeItem>(skipping, (type, need, bases) => null);
             IsTrue(skipper.TryConsume(new[] { (IRON, 0), (GOLD, -3) }), "TX-07 zero and negative requirements cost nothing");
             Eq(skipping.CountItem(IRON), 10, "TX-07a storage untouched");
+
+            // F4: the first material is short but craftable (crafted from SAND), the second is
+            // unobtainable. The whole list must be refused AND storage must be left exactly as it
+            // was: the crafted glass must not be refunded while the sand it was made from is gone.
+            var craftedThenFail = new FakeStorage().With(GLASS, 4).With(SAND, 20);
+            var craftedRefund = new MaterialConsumer<FakeItem>(craftedThenFail, (type, need, bases) =>
+            {
+                if (type != GLASS)
+                    return null; // GOLD is unobtainable, so the second material refuses the list.
+                craftedThenFail.ExtractStacks(SAND, 12);
+                bases[SAND] = 12;
+                return new FakeItem { Type = GLASS, Stack = need - 4 };
+            });
+            IsFalse(craftedRefund.TryConsume(new[] { (GLASS, 10), (GOLD, 5) }), "TX-08 a craft then a later shortfall refuses the list");
+            Eq(craftedThenFail.CountItem(SAND), 20, "TX-08b the sand the craft consumed is restored");
+            Eq(craftedThenFail.CountItem(GLASS), 4, "TX-08c the crafted glass is not left behind");
         }
 
         // ---- A plan that cannot finish must leave storage exactly as it found it ----
@@ -3728,7 +3745,7 @@ namespace TerraStorage.Tests
             consumed.Capacity = 3;
 
             var consumer = new MaterialConsumer<FakeItem>(consumed,
-                (type, need) => new FakeItem { Type = CHARM, Stack = 3, Mark = "made" });
+                (type, need, bases) => new FakeItem { Type = CHARM, Stack = 3, Mark = "made" });
             IsFalse(consumer.TryConsume(new[] { (CHARM, 4) }), "HB-04 a shortfall that will not fit fails the consume");
 
             string keptThroughConsumer = string.Join(",", consumed.MarksOf(CHARM));
