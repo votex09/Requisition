@@ -91,7 +91,7 @@ abort/conjure, MaterialConsumer) traced: the refund invariants hold - the 2026-0
 (01/02/03/22/23/25) covered the hard cases. One real defect surfaced at the seam between
 `MaterialConsumer` and `CraftShortfall`:
 
-### F4 — Failed disk upgrade silently consumes materials — **Open**
+### F4 — Failed disk upgrade silently consumes materials — **Fixed** (`51d2225`)
 - **Sev:** medium-high (silent material loss on a refused upgrade)
 - **Where:** `Helpers/RecipeResolver.cs` `TryConsumeMaterials`/`CraftShortfall`;
   `Helpers/Resolver/CraftingTransaction.cs` `MaterialConsumer.TryConsume`/`TryStockUp`
@@ -105,12 +105,18 @@ abort/conjure, MaterialConsumer) traced: the refund invariants hold - the 2026-0
 - **Reachable:** disk upgrades take multiple materials (`GetUpgradeOptions`), e.g. Tier1→2
   = CrimtaneBar×10 + GoldBar×1 + Lens×1. Bars are craftable from ore. Hold ore (short on
   bars) + no Lens → bars crafted from ore (ore consumed), Lens fails, bars refunded, ore gone.
+  Read the other way it is a **duplication**: the refused upgrade still leaves the crafted
+  units in storage and the base ingredients gone, so a repeatable refused upgrade is a free
+  craft at the network's expense.
 - **Note:** the comment at `NetworkHandler.cs:1487` ("all-or-nothing, so a shortfall leaves
   storage untouched") is wrong for this case. The main craft path is immune: it resolves
   full-plan feasibility before consuming anything.
-- **Proposed fix:** two-pass `TryConsume` - first confirm every material is acquirable
-  (stocked or craftable) without consuming, then consume. Or track shortfall-craft base
-  consumption in the outer ledger so a later failure rolls it back too.
+- **Fix:** `CraftShortfall` reports the plan's `BaseMaterialsRequired` into a `basesOut`
+  dict; `MaterialConsumer` accumulates those bases and, on `Abort`, refunds the ledger then
+  re-inserts the bases via a new `ICraftingStorage.PlainHandle`. The crafted shortfall is
+  marked conjured (only the crafted part, not the player's own stock) so the refund withholds
+  it instead of handing it back on top of the restored bases. End state = start state exactly.
+  Adds TX-08 (crafted-then-failed list restores sand and keeps glass count unchanged).
 
 ### Section C — `StorageWorldSystem` insert/extract/defrag — **clean**
 `InsertItem`/`ExtractItem`/`ExtractItemWith*`/`Defragment`/`HasRoomFor`/`RemapDiskData`/
@@ -226,7 +232,7 @@ traced now; one new finding (F5).
   `RequisitionWindows.MouseOverAny` recomputed fresh; cursor displaced under
   try/finally so it always restores.
 
-### F5 — `DiskData.Load` casts an unvalidated tier from the world save — **Open**
+### F5 — `DiskData.Load` casts an unvalidated tier from the world save — **Fixed** (`c1956ad`)
 - **Sev:** low (crash on a corrupt/hand-edited save, not reachable in normal play)
 - **Where:** `Common/DiskData.cs` `Load` (line 539); `Common/DiskTier.cs` `GetCapacity`
 - **Problem:** `Load` does `Tier = (DiskTier)tag.GetInt("tier")` with no range check.
@@ -236,13 +242,15 @@ traced now; one new finding (F5).
   `Enum.IsDefined` and falls back to `Tier1` — the save path has the same latent throw but
   no guard. `Save()` always writes a valid tier, so this only fires on a corrupt or
   hand-edited save, which is already a broken state.
-- **Proposed fix:** mirror the `ReadNet` guard in `Load`:
+- **Fix:** mirrors the `ReadNet` guard in `Load`:
   `var t = tag.GetInt("tier"); Tier = Enum.IsDefined(typeof(DiskTier), t) ? (DiskTier)t : DiskTier.Tier1;`
+  No unit test: `Load` needs a Terraria `TagCompound`, which the pure suite cannot build.
 
 ## Summary (updated)
-Two real defects across the whole tree: **F1** (fixed, `d4d2c47`) and **F4** (open — a
-failed disk upgrade silently consumes base materials). **F5** is a low-severity robustness
-gap (unvalidated tier from a corrupt save). F2/F3 are low-priority hardening.
+Three real defects across the whole tree, all now fixed: **F1** (`d4d2c47`, disk recovery
+orphan), **F4** (`51d2225`, a failed disk upgrade silently consumed base materials — a
+duplication) and **F5** (`c1956ad`, unvalidated tier from a corrupt save). F2/F3 are
+low-priority hardening, left Noted.
 Every other logic path — resolver, crafting transaction, storage world system, disk data,
 networking, connectivity, tile entities, item/player classes, failure reporting, search
 categorization, sorting, input blocking, and all UI systems — was walked and is clean. The
