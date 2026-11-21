@@ -1048,6 +1048,8 @@ namespace TerraStorage.Tests
 
             public FakeItem Nothing => new FakeItem { Type = 0, Count = 0 };
 
+            public FakeItem PlainHandle(int itemType, int count) => new FakeItem { Type = itemType, Count = count };
+
             public int CountItem(int itemType) => _counts.TryGetValue(itemType, out int c) ? c : 0;
 
             // Pooled counts hold no per-instance state, so a draw never crosses a state boundary

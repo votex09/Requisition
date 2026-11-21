@@ -1380,11 +1380,19 @@ namespace TerraStorage.Systems
                 return;
             }
 
-            // Clean up the replacement disk's old entry if empty.
+            // The replacement must be blank. RemapDiskData below moves the recovered disk's data to
+            // newId; if the replacement already owned non-empty data it would be stranded under
+            // repDiskOldId with no item pointing at it - a phantom disk. A client that skipped the
+            // UI check must not be able to orphan data, so the server refuses a non-blank replacement.
             if (repDiskOldId != Guid.Empty)
             {
                 var existing = sys.GetDiskData(repDiskOldId);
-                if (existing == null || existing.UsedStacks == 0)
+                if (existing != null && existing.UsedStacks > 0)
+                {
+                    RefuseOperation(mod, whoAmI, StorageOperationFailure.DiskRecoveryRefused);
+                    return;
+                }
+                if (existing != null)
                 {
                     sys.RemoveDiskData(repDiskOldId);
                     SendSyncRemoveDiskData(mod, repDiskOldId);

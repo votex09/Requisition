@@ -115,6 +115,8 @@ namespace TerraStorage.Tests
 
         public FakeItem Nothing => null;
 
+        public FakeItem PlainHandle(int itemType, int count) => new FakeItem { Type = itemType, Stack = count };
+
         // Research-as-free-ingredients stand-in: types listed here are synthesised to cover a shortfall
         // in ExtractStacks and recorded as synthesized handles, exactly as WorldCraftingStorage does,
         // so the refund's withhold-synthesized path is testable without Terraria.
