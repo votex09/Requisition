@@ -28,21 +28,28 @@ before it lands.
   non-blank replacement (defense-in-depth). Tests DR-01/02. Suite 840/0.
 - **Note:** committed before Ky's fix-approval rule was stated; revertable.
 
-### F2 — `BackupSystem.Flush` writes non-atomically — **Noted**
+### F2 — `BackupSystem.Flush` writes non-atomically — **Fixed** (`fd76a1b`)
 - **Sev:** low (crash-window data risk)
 - **Where:** `Systems/BackupSystem.cs` `Flush`
 - **Problem:** Opens slot 0 with `FileMode.Create` (truncates, then writes). A crash or
   disk-full mid-write leaves the freshest backup (`backup_0.dat`) truncated/corrupt.
   Rotation only protects older slots.
-- **Proposed fix:** Write to `backup_0.dat.tmp`, then `File.Move(..., overwrite: true)`.
+- **Fix:** Writes to `backup_0.dat.tmp` then `File.Move(..., overwrite: true)` (atomic rename
+  on Windows and POSIX). A mid-write crash leaves the previous `backup_0.dat` intact; the
+  stray `.tmp` is truncated on the next flush and never read (paths match `backup_N.dat`).
 
-### F3 — Favorited recipes stored by index — **Noted**
+### F3 — Favorited recipes stored by index — **Fixed** (`d95d2e4`)
 - **Sev:** low (fragile by design)
 - **Where:** `Systems/StoragePlayerSystem.cs` `_favoritedRecipes`, `RecipeIndexLookup`
 - **Problem:** Favorites persist recipe *indices* (`Main.recipe[]` order). If the recipe
   list shifts between save and load (mod set change), a favorite silently points at a
   different recipe. Stable within a fixed mod set, so low real-world risk.
-- **Proposed fix (if ever):** key by mod+name+output instead of index.
+- **Fix:** Persists a stable key per favorite — output item + sorted ingredients, each named
+  by `ModItem.FullName` (vanilla by fixed type number) plus stack — and resolves keys back to
+  current indices on load via a once-built key→index map. A favorite whose recipe is gone
+  drops out instead of aliasing a neighbour. Old `favRecipeIdx` saves still load (index path
+  kept as a fallback). Not unit-tested: keys need live `Recipe`/`Item`, which the pure suite
+  cannot build.
 
 ## Audited clean (no findings)
 - `Systems/StoragePlayerSystem.cs` — shift-click deposit/insert routing; MP deposit refunds
@@ -247,10 +254,11 @@ traced now; one new finding (F5).
   No unit test: `Load` needs a Terraria `TagCompound`, which the pure suite cannot build.
 
 ## Summary (updated)
-Three real defects across the whole tree, all now fixed: **F1** (`d4d2c47`, disk recovery
-orphan), **F4** (`51d2225`, a failed disk upgrade silently consumed base materials — a
-duplication) and **F5** (`c1956ad`, unvalidated tier from a corrupt save). F2/F3 are
-low-priority hardening, left Noted.
+Five findings across the whole tree, all now fixed: **F1** (`d4d2c47`, disk recovery orphan),
+**F2** (`fd76a1b`, non-atomic backup write), **F3** (`d95d2e4`, favorites keyed by recipe
+index), **F4** (`51d2225`, a failed disk upgrade silently consumed base materials — a
+duplication) and **F5** (`c1956ad`, unvalidated tier from a corrupt save). F2/F3/F5 are
+low-severity hardening; F4 was the one real exploit.
 Every other logic path — resolver, crafting transaction, storage world system, disk data,
 networking, connectivity, tile entities, item/player classes, failure reporting, search
 categorization, sorting, input blocking, and all UI systems — was walked and is clean. The
