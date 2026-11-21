@@ -69,8 +69,14 @@ namespace TerraStorage.Systems
                     ["insertionCounter"] = sys.InsertionCounter
                 };
 
-                using var stream = File.Open(path, FileMode.Create);
-                TagIO.ToStream(tag, stream);
+                // Write to a sibling temp file, then move it into place. File.Move with overwrite
+                // is an atomic rename on both Windows and POSIX, so a crash or disk-full mid-write
+                // leaves the previous backup_0.dat intact rather than truncated: the rotation that
+                // protects older slots has no effect on slot 0, which is the one written live.
+                string tempPath = path + ".tmp";
+                using (var stream = File.Open(tempPath, FileMode.Create))
+                    TagIO.ToStream(tag, stream);
+                File.Move(tempPath, path, overwrite: true);
 
                 _isDirty = false;
                 _writeTimer = 0;

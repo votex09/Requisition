@@ -115,6 +115,8 @@ namespace TerraStorage.Tests
 
         public FakeItem Nothing => null;
 
+        public FakeItem PlainHandle(int itemType, int count) => new FakeItem { Type = itemType, Stack = count };
+
         public int CountItem(int itemType)
             => _stacks.Where(s => s.Type == itemType).Sum(s => s.Count);
 

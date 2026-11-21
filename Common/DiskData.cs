@@ -532,11 +532,15 @@ namespace TerraStorage.Common
         // reconstructing the GUID, tier, and item stacks.
         public static DiskData Load(TagCompound tag)
         {
+            // The tier indexes a fixed capacity table, so an int outside the enum throws on the
+            // first MaxStacks read. Save() always writes a valid tier, so this only fires on a
+            // corrupt or hand-edited save; the network path (ReadNet) guards the same cast.
+            int tierValue = tag.GetInt("tier");
             var data = new DiskData
             {
                 // GUIDs are stored as 16-byte arrays to avoid string parsing overhead
                 DiskId = new Guid(tag.GetByteArray("guid")),
-                Tier = (DiskTier)tag.GetInt("tier")
+                Tier = Enum.IsDefined(typeof(DiskTier), tierValue) ? (DiskTier)tierValue : DiskTier.Tier1
             };
 
             if (tag.ContainsKey("items"))
