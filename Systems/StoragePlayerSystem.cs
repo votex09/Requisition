@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
@@ -43,6 +44,57 @@ namespace TerraStorage.Systems
                 }
                 return _recipeIndexLookup;
             }
+        }
+
+        // A favorite's stable identity: the recipe's output plus its ingredients, each named by
+        // mod+name (vanilla items by their fixed type number). Recipe indices are only stable
+        // within a fixed mod set - adding or removing a mod reorders Main.recipe[] - so favorites
+        // persist these keys and resolve them back to current indices on load. A favorite whose
+        // recipe no longer exists simply drops out instead of silently pointing at a neighbour.
+        private static string RecipeKey(Recipe recipe)
+        {
+            if (recipe == null)
+                return null;
+
+            var sb = new StringBuilder();
+            sb.Append(ItemIdentity(recipe.createItem));
+
+            var parts = new List<string>();
+            foreach (var ingredient in recipe.requiredItem)
+            {
+                if (ingredient == null || ingredient.type <= ItemID.None)
+                    continue;
+                parts.Add(ItemIdentity(ingredient));
+            }
+            parts.Sort(StringComparer.Ordinal);
+            foreach (string part in parts)
+                sb.Append('|').Append(part);
+
+            return sb.ToString();
+        }
+
+        private static string ItemIdentity(Item item)
+        {
+            if (item == null || item.type <= ItemID.None)
+                return "air";
+            string name = item.ModItem != null ? item.ModItem.FullName : "Terraria/" + item.type;
+            return name + ":" + item.stack;
+        }
+
+        // Resolves saved keys to current recipe indices. Built once per load and only when there
+        // are keys to resolve, so the per-recipe key hashing never runs for a player with no
+        // favorites. First index wins on a key collision (two recipes with identical output and
+        // ingredients), which is the same favorite either way.
+        private static Dictionary<string, int> BuildKeyToIndex()
+        {
+            var map = new Dictionary<string, int>(Recipe.numRecipes);
+            for (int i = 0; i < Recipe.numRecipes; i++)
+            {
+                string key = RecipeKey(Main.recipe[i]);
+                if (key != null && !map.ContainsKey(key))
+                    map[key] = i;
+            }
+            return map;
         }
 
         // Last-opened terminal's disk IDs — used by tooltip overlay to show storage counts.
@@ -219,7 +271,11 @@ namespace TerraStorage.Systems
             tag["favItems"] = _favoritedItems
                 .Select(f => new TagCompound { ["t"] = f.type, ["p"] = f.prefix })
                 .ToList();
-            tag["favRecipeIdx"] = _favoritedRecipes.ToList();
+            tag["favRecipeKeys"] = _favoritedRecipes
+                .Where(idx => idx >= 0 && idx < Recipe.numRecipes)
+                .Select(idx => RecipeKey(Main.recipe[idx]))
+                .Where(key => key != null)
+                .ToList();
             tag["starterGiven"] = _starterGiven;
             tag["craftingTreeAutoMin"] = CraftingTreeAutoMinimize;
         }
@@ -233,9 +289,23 @@ namespace TerraStorage.Systems
                 foreach (var e in tag.GetList<TagCompound>("favItems"))
                     _favoritedItems.Add((e.GetInt("t"), e.GetInt("p")));
 
-            if (tag.ContainsKey("favRecipeIdx"))
+            if (tag.ContainsKey("favRecipeKeys"))
+            {
+                var savedKeys = tag.GetList<string>("favRecipeKeys");
+                if (savedKeys.Count > 0)
+                {
+                    var keyToIndex = BuildKeyToIndex();
+                    foreach (string key in savedKeys)
+                        if (keyToIndex.TryGetValue(key, out int idx))
+                            _favoritedRecipes.Add(idx);
+                }
+            }
+            else if (tag.ContainsKey("favRecipeIdx"))
+            {
+                // Pre-key saves: raw indices, correct only if the mod set is unchanged.
                 foreach (int recipeIdx in tag.GetList<int>("favRecipeIdx"))
                     _favoritedRecipes.Add(recipeIdx);
+            }
 
             _starterGiven = tag.GetBool("starterGiven");
             CraftingTreeAutoMinimize = !tag.ContainsKey("craftingTreeAutoMin") || tag.GetBool("craftingTreeAutoMin");
