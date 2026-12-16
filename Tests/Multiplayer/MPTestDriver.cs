@@ -83,6 +83,9 @@ namespace TerraStorage.Systems
             long order = 1;
             data.Items.Add(new StoredItemStack { ItemType = ItemID.DirtBlock, PrefixId = 0, Stack = 500, InsertionOrder = order++ });
             data.Items.Add(new StoredItemStack { ItemType = ItemID.DirtBlock, PrefixId = 0, Stack = 500, InsertionOrder = order++ });
+            // Pre-fragmented legacy stacks: Defragment must merge these two into one.
+            data.Items.Add(new StoredItemStack { ItemType = ItemID.StoneBlock, PrefixId = 0, Stack = 300, InsertionOrder = order++ });
+            data.Items.Add(new StoredItemStack { ItemType = ItemID.StoneBlock, PrefixId = 0, Stack = 300, InsertionOrder = order++ });
             data.Items.Add(new StoredItemStack { ItemType = ItemID.Wood, PrefixId = 0, Stack = 20, InsertionOrder = order++ });
             data.Items.Add(new StoredItemStack { ItemType = ItemID.Gel, PrefixId = 0, Stack = 20, InsertionOrder = order++ });
             for (int i = 0; i < UniqueCount; i++)
@@ -134,10 +137,11 @@ namespace TerraStorage.Systems
         private bool _fail;
         private string _failReason = "";
 
-        private bool _checked1, _checked2, _checked3, _checked4;
+        private bool _checked1, _checked2, _checked3, _checked4, _checked5;
         private int _playerDirtBefore, _playerTorchBefore, _playerUniqueBefore;
         private int _torchBaseline;
         private string _phase = "0";
+        private DiskData _beforeSnapshot;
 
         private static string PhaseFile => Path.Combine(Dir, "phase.txt");
         private static string ReadyPath(string role) => Path.Combine(Dir, $"ready_{role}.txt");
@@ -243,6 +247,13 @@ namespace TerraStorage.Systems
             return total;
         }
 
+        private int StoneStacks()
+        {
+            var data = StorageWorldSystem.Instance.GetDiskData(_diskId);
+            if (data == null) return -1;
+            return data.Items.Count(s => !s.IsUnique && s.ItemType == ItemID.StoneBlock && s.PrefixId == 0);
+        }
+
         private int UniqueStored()
         {
             var data = StorageWorldSystem.Instance.GetDiskData(_diskId);
@@ -298,11 +309,12 @@ namespace TerraStorage.Systems
                 return;
             }
 
-            if (CountInt(ItemID.DirtBlock) != 1000 || CountInt(ItemID.Wood) != 20
-                || CountInt(ItemID.Gel) != 20 || UniqueStored() != UniqueCount)
+            if (CountInt(ItemID.DirtBlock) != 1000 || CountInt(ItemID.StoneBlock) != 600
+                || CountInt(ItemID.Wood) != 20 || CountInt(ItemID.Gel) != 20
+                || UniqueStored() != UniqueCount)
                 return;
 
-            Log($"driver_{_role}.log", $"SYNCED dirt={CountInt(ItemID.DirtBlock)} wood={CountInt(ItemID.Wood)} gel={CountInt(ItemID.Gel)} unique={UniqueStored()}");
+            Log($"driver_{_role}.log", $"SYNCED dirt={CountInt(ItemID.DirtBlock)} stone={CountInt(ItemID.StoneBlock)} wood={CountInt(ItemID.Wood)} gel={CountInt(ItemID.Gel)} unique={UniqueStored()}");
             File.WriteAllText(ReadyPath(_role), "ready");
             _stage = 1;
             _stageTick = _ticks;
@@ -412,11 +424,101 @@ namespace TerraStorage.Systems
                     break;
 
                 case 9:
+                    if (_ticks - _stageTick < 30) return;
+                    NetworkHandler.SendDefragRequest(ModContent.GetInstance<Requisition>(), (int)_termId);
+                    _stage = 10;
+                    _stageTick = _ticks;
+                    Log($"driver_{_role}.log", $"SENT defrag stoneStacks={StoneStacks()} stone={CountInt(ItemID.StoneBlock)}");
+                    break;
+
+                case 10:
+                    if (StoneStacks() == 1 && CountInt(ItemID.StoneBlock) == 600)
+                    {
+                        Log($"driver_{_role}.log", $"CHECK defrag_restack stoneStacks={StoneStacks()} stone={CountInt(ItemID.StoneBlock)}");
+                        var stone = new Item();
+                        stone.SetDefaults(ItemID.StoneBlock);
+                        stone.stack = 10;
+                        Main.LocalPlayer.inventory[40] = stone;
+                        NetworkHandler.SendDepositItem(ModContent.GetInstance<Requisition>(), (int)_termId, Main.LocalPlayer.inventory[40]);
+                        Main.LocalPlayer.inventory[40].TurnToAir();
+                        _stage = 11;
+                        _stageTick = _ticks;
+                        Log($"driver_{_role}.log", "SENT deposit Stone x10");
+                    }
+                    else if (_ticks - _stageTick > 300)
+                        Fail($"actor defrag timeout stoneStacks={StoneStacks()} stone={CountInt(ItemID.StoneBlock)}");
+                    break;
+
+                case 11:
+                    if (CountInt(ItemID.StoneBlock) == 610)
+                    {
+                        _beforeSnapshot = StorageWorldSystem.Instance.GetDiskData(_diskId);
+                        NetworkHandler.SendRequestDiskData(ModContent.GetInstance<Requisition>(), (int)_termId);
+                        _stage = 12;
+                        _stageTick = _ticks;
+                    }
+                    else if (_ticks - _stageTick > 300)
+                        Fail($"actor stone first deposit timeout stone={CountInt(ItemID.StoneBlock)} stacks={StoneStacks()}");
+                    break;
+
+                case 12:
+                    if (!ReferenceEquals(StorageWorldSystem.Instance.GetDiskData(_diskId), _beforeSnapshot))
+                    {
+                        if (StoneStacks() == 1 && CountInt(ItemID.StoneBlock) == 610)
+                        {
+                            Log($"driver_{_role}.log", $"CHECK stack_merge_10 stoneStacks={StoneStacks()} stone={CountInt(ItemID.StoneBlock)}");
+                            var stone = new Item();
+                            stone.SetDefaults(ItemID.StoneBlock);
+                            stone.stack = 12;
+                            Main.LocalPlayer.inventory[40] = stone;
+                            NetworkHandler.SendDepositItem(ModContent.GetInstance<Requisition>(), (int)_termId, Main.LocalPlayer.inventory[40]);
+                            Main.LocalPlayer.inventory[40].TurnToAir();
+                            _stage = 13;
+                            _stageTick = _ticks;
+                            Log($"driver_{_role}.log", "SENT deposit Stone x12");
+                        }
+                        else
+                            Fail($"actor stone fragmented after first deposit stoneStacks={StoneStacks()} stone={CountInt(ItemID.StoneBlock)}");
+                    }
+                    else if (_ticks - _stageTick > 300)
+                        Fail("actor stone first snapshot timeout");
+                    break;
+
+                case 13:
+                    if (CountInt(ItemID.StoneBlock) == 622)
+                    {
+                        _beforeSnapshot = StorageWorldSystem.Instance.GetDiskData(_diskId);
+                        NetworkHandler.SendRequestDiskData(ModContent.GetInstance<Requisition>(), (int)_termId);
+                        _stage = 14;
+                        _stageTick = _ticks;
+                    }
+                    else if (_ticks - _stageTick > 300)
+                        Fail($"actor stone second deposit timeout stone={CountInt(ItemID.StoneBlock)} stacks={StoneStacks()}");
+                    break;
+
+                case 14:
+                    if (!ReferenceEquals(StorageWorldSystem.Instance.GetDiskData(_diskId), _beforeSnapshot))
+                    {
+                        if (StoneStacks() == 1 && CountInt(ItemID.StoneBlock) == 622)
+                        {
+                            Log($"driver_{_role}.log", $"CHECK stack_merge_12 stoneStacks={StoneStacks()} stone={CountInt(ItemID.StoneBlock)}");
+                            SetPhase(5);
+                            _stage = 15;
+                            _stageTick = _ticks;
+                        }
+                        else
+                            Fail($"actor stone fragmented after second deposit stoneStacks={StoneStacks()} stone={CountInt(ItemID.StoneBlock)}");
+                    }
+                    else if (_ticks - _stageTick > 300)
+                        Fail("actor stone second snapshot timeout");
+                    break;
+
+                case 15:
                     if (File.Exists(DonePath("Bob")))
                     {
                         Log($"driver_{_role}.log", "ACTOR DONE");
                         File.WriteAllText(ResultPath(_role), "RESULT PASS");
-                        _stage = 10;
+                        _stage = 16;
                     }
                     else if (_ticks - _stageTick > 300)
                         Fail("actor timeout waiting observer done");
@@ -465,15 +567,23 @@ namespace TerraStorage.Systems
                 _checked4 = true;
                 if (UniqueStored() == UniqueCount - 1 && CountInt(ItemID.DirtBlock) == 400
                     && CountInt(ItemID.Wood) == 29 && CountInt(ItemID.Gel) == 19 && CountInt(ItemID.Torch) == 3)
-                {
                     Log($"driver_{_role}.log", $"CHECK observer_chunked_unique unique={UniqueStored()} dirt={CountInt(ItemID.DirtBlock)} wood={CountInt(ItemID.Wood)} gel={CountInt(ItemID.Gel)} torch={CountInt(ItemID.Torch)}");
+                else
+                    Fail($"observer chunked_unique mismatch unique={UniqueStored()} dirt={CountInt(ItemID.DirtBlock)} wood={CountInt(ItemID.Wood)} gel={CountInt(ItemID.Gel)} torch={CountInt(ItemID.Torch)}");
+            }
+            if (phase >= 5 && !_checked5)
+            {
+                _checked5 = true;
+                if (StoneStacks() == 1 && CountInt(ItemID.StoneBlock) == 622)
+                {
+                    Log($"driver_{_role}.log", $"CHECK observer_stone_stacking stoneStacks={StoneStacks()} stone={CountInt(ItemID.StoneBlock)}");
                     Log($"driver_{_role}.log", "OBSERVER DONE");
                     File.WriteAllText(ResultPath(_role), "RESULT PASS");
                     File.WriteAllText(DonePath(_role), "done");
                     _stage = 2;
                 }
                 else
-                    Fail($"observer chunked_unique mismatch unique={UniqueStored()} dirt={CountInt(ItemID.DirtBlock)} wood={CountInt(ItemID.Wood)} gel={CountInt(ItemID.Gel)} torch={CountInt(ItemID.Torch)}");
+                    Fail($"observer stone stacking mismatch stoneStacks={StoneStacks()} stone={CountInt(ItemID.StoneBlock)}");
             }
         }
     }

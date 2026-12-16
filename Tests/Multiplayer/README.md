@@ -11,6 +11,8 @@ It exercises:
 3. A 600-unit withdrawal across two 500-unit stacks on the same disk.
 4. A successful craft, including ingredient/output sync on both clients.
 5. A unique-item withdrawal whose delta exceeds the packet limit (falls back to chunked full sync).
+6. Defragment merging pre-fragmented duplicate stacks within one disk.
+7. Depositing the same item at two different times (10 then 12 Stone) stays one stack.
 
 Run from the repository root:
 
