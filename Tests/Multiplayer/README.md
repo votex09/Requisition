@@ -1,0 +1,33 @@
+# Multiplayer end-to-end test
+
+`run-mp-test.sh` builds a temporary test copy of Requisition with `MPTestDriver.cs` compiled
+into it, starts a dedicated tModLoader server, connects two real tModLoader clients over
+loopback, and verifies both clients track the shared storage correctly.
+
+It exercises:
+
+1. Chunked full-disk sync of a large disk (300 unique stacks with large mod data).
+2. A pooled-item deposit while a large unique list is unchanged (must stay a small delta).
+3. A 600-unit withdrawal across two 500-unit stacks on the same disk.
+4. A successful craft, including ingredient/output sync on both clients.
+5. A unique-item withdrawal whose delta exceeds the packet limit (falls back to chunked full sync).
+
+Run from the repository root:
+
+```bash
+Tests/Multiplayer/run-mp-test.sh
+```
+
+Requirements:
+
+- tModLoader installed (default path can be overridden with `TML_DIR`)
+- tModLoader save directory containing at least two `.plr` files (override with
+  `TML_SAVE_DIR`, or pass `MPTEST_PLAYER_A` and `MPTEST_PLAYER_B`)
+- `gamescope` for headless client windows
+- a free TCP port `7777`
+
+The script creates a fresh small world by default. Set `MPTEST_WORLD=/path/to/World.wld` to
+copy an existing world instead (faster, but it must not already have blocks near the test
+offset; the driver clears world storage and places its own network far from spawn). Set
+`MPTEST_DIR` to keep artifacts in a known directory; otherwise a temporary directory is
+created. The script exits non-zero and dumps driver/server/client logs on failure.
