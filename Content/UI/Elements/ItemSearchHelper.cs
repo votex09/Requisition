@@ -15,6 +15,7 @@ namespace TerraStorage.Content.UI.Elements
         private static readonly Dictionary<int, string> _nameCache    = new();
         private static readonly Dictionary<int, string> _tooltipCache = new();
         private static readonly Dictionary<int, string> _modCache     = new();
+        private static readonly Dictionary<int, string> _modKeyCache  = new();
 
         public enum SearchMode { Name, Tooltip, Mod }
 
@@ -126,5 +127,23 @@ namespace TerraStorage.Content.UI.Elements
             _modCache[itemType] = name;
             return name;
         }
+
+        // Returns the stable internal mod key used by the Terminal's mod selector list.
+        // Vanilla items use "Terraria", matching the @terraria search prefix.
+        public static string GetModKey(int itemType)
+        {
+            if (_modKeyCache.TryGetValue(itemType, out string cached))
+                return cached;
+
+            string key = ItemLoader.GetItem(itemType)?.Mod?.Name ?? "Terraria";
+            _modKeyCache[itemType] = key;
+            return key;
+        }
+
+        // Returns true when the item belongs to the selected mod key. An empty key means
+        // no mod filter is active (all installed mods and vanilla).
+        public static bool IsFromMod(int itemType, string modKey)
+            => string.IsNullOrEmpty(modKey)
+               || string.Equals(GetModKey(itemType), modKey, StringComparison.OrdinalIgnoreCase);
     }
 }

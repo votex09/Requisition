@@ -71,6 +71,7 @@ namespace TerraStorage.Content.UI
 
         public void CloseTerminal()
         {
+            _uiState.CloseModSelector();
             if (!(RequisitionClientConfig.Instance?.RememberSearchQuery ?? true))
                 _uiState.ClearSearch();
             else

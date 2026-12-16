@@ -78,6 +78,7 @@ namespace TerraStorage.Tests
             ClickBlockerTests();
             FavoritesRowCacheTests();
             VanillaMouseBlockingStaysInTheUIPhase();
+            ModSelectorFiltersBothTabs();
             ScrollBoundsComeFromTheDrawGeometry();
             TrackingSnapshotIsScopedAndFailsSafe();
             StackIdentityTests();
@@ -2678,6 +2679,7 @@ namespace TerraStorage.Tests
                 "Content/UI/Elements/UICategoryFilterBar.cs",
                 "Content/UI/Elements/UICraftingPanel.cs",
                 "Content/UI/Elements/UIDiskPanel.cs",
+                "Content/UI/Elements/UIModSelector.cs",
                 "Content/UI/Elements/UISortBar.cs",
                 "Content/UI/Encyclopedia/EncyclopediaState.cs",
                 "Content/UI/Extras/ExtrasPanel.cs",
@@ -2697,6 +2699,35 @@ namespace TerraStorage.Tests
                 "PU-01 mouseInterface is assigned only from UI-phase code [" + outsideTheUIPhase + "]");
             IsTrue(stoppedBlocking.Length == 0,
                 "PU-02 every Requisition window still blocks the vanilla mouse [" + stoppedBlocking + "]");
+        }
+
+        private static void ModSelectorFiltersBothTabs()
+        {
+            Section("Mod selector filters storage and crafting");
+
+            string repoRoot = FindRepoRoot();
+            IsTrue(repoRoot != null, "MF-00 repo root located");
+            if (repoRoot == null) return;
+
+            string helper = ReadModSource(repoRoot, "Content/UI/Elements/ItemSearchHelper.cs");
+            IsTrue(helper.Contains("public static bool IsFromMod"),
+                "MF-01 item mod identity is resolved through the shared helper");
+
+            string selector = ReadModSource(repoRoot, "Content/UI/Elements/UIModSelector.cs");
+            IsTrue(selector.Contains("ModLoader.Mods") && selector.Contains("ScrollWheel"),
+                "MF-02 the selector lists loaded mods and scrolls");
+
+            string terminal = ReadModSource(repoRoot, "Content/UI/TerminalUIState.cs");
+            string storageBody = ExtractMethodBody(terminal, "private void FilterAndDisplayItems");
+            IsTrue(storageBody.Contains("_modSelector") && storageBody.Contains("ItemSearchHelper.IsFromMod"),
+                "MF-03 the Storage grid applies the selected mod filter");
+
+            string crafting = ReadModSource(repoRoot, "Content/UI/Elements/UICraftingPanel.cs");
+            string filterBody = ExtractMethodBody(crafting, "private void FilterRecipes");
+            string syncBody = ExtractMethodBody(crafting, "private void SyncFilteredRecipesIncremental");
+            IsTrue(filterBody.Contains("ItemSearchHelper.IsFromMod")
+                   && syncBody.Contains("ItemSearchHelper.IsFromMod"),
+                "MF-04 the Crafting list applies the selected mod filter in both full and incremental filtering");
         }
 
         private static IEnumerable<string> FindFilesAssigningMouseInterface(string repoRoot)

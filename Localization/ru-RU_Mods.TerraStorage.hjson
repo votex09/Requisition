@@ -228,6 +228,12 @@ Configs: {
 }
 
 UI: {
+	ModSelector: {
+		AllMods: Все моды
+		Vanilla: Terraria
+		ButtonTooltip: Фильтровать предметы и рецепты по моду
+	}
+
 	DiskRecovery: {
 		Title: Восстановление диска
 		Restore: Восстановить

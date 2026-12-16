@@ -11,6 +11,7 @@ Extras features contributed by **FallenStar** (github.com/FallenStar08), merged 
 - **Fill Stations from Storage** — a button on the Crafting Core that pulls the crafting stations your recipes still need out of your storage network and into the Core's empty slots (off by default)
 - **Research tab** (Journey Mode, off by default) — lists everything you have researched and spawns unlimited copies; greyed items can be finished off by feeding copies from your storage network
 - **Research as free ingredients** (Journey Mode, off by default) — in the Crafting tab, researched items count as unlimited ingredients, so recipes needing them craft without physical stock
+- **Mod selector drop-down** — a button beside the Terminal search bar opens a scrollable list of installed mods (plus vanilla Terraria). Picking a mod filters both the Storage grid and Crafting recipe list at once, without typing `@mod`
 
 ### Fixed
 - Favorited items are no longer deposited into storage by shift-clicking or shift-dragging from the inventory

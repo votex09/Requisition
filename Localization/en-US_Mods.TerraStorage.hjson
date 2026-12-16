@@ -228,6 +228,12 @@ Configs: {
 }
 
 UI: {
+	ModSelector: {
+		AllMods: All Mods
+		Vanilla: Terraria
+		ButtonTooltip: Filter items and recipes by mod
+	}
+
 	DiskRecovery: {
 		Title: Disk Recovery
 		Restore: Restore

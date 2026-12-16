@@ -72,6 +72,7 @@ namespace TerraStorage.Content.UI.Elements
         private int _recursionDragBaseDepth;
         private Rectangle _recursiveCheckRect; // updated each draw
         private string _searchText = "";
+        private string _selectedModKey = "";
         private SortMode _sortMode = SortMode.ID;
         private bool _sortAscending = true;
 
@@ -276,6 +277,15 @@ namespace TerraStorage.Content.UI.Elements
         public void SetSearchText(string text)
         {
             _searchText = text ?? "";
+            FilterRecipes(resetScroll: true);
+        }
+
+        public void SetModFilter(string modKey)
+        {
+            modKey ??= "";
+            if (string.Equals(_selectedModKey, modKey, StringComparison.Ordinal))
+                return;
+            _selectedModKey = modKey;
             FilterRecipes(resetScroll: true);
         }
 
@@ -710,6 +720,7 @@ namespace TerraStorage.Content.UI.Elements
             // Parsed once: the query is the same for every recipe in the sweep below.
             var (searchMode, searchQuery) = ItemSearchHelper.Parse(_searchText);
             bool hasCategory = _categoryFilter != null;
+            bool hasModFilter = !string.IsNullOrEmpty(_selectedModKey);
 
             _filteredRecipes.Clear();
             var regular = new List<(Recipe recipe, bool canCraft)>();
@@ -718,6 +729,9 @@ namespace TerraStorage.Content.UI.Elements
             {
                 int itemType = entry.recipe.createItem.type;
                 bool isFav = player.IsRecipeFavorited(entry.recipe);
+
+                if (hasModFilter && !ItemSearchHelper.IsFromMod(itemType, _selectedModKey))
+                    continue;
 
                 if (isFav)
                 {
@@ -774,6 +788,7 @@ namespace TerraStorage.Content.UI.Elements
             // Parsed once: the query is the same for every recipe in the sweep below.
             var (searchMode, searchQuery) = ItemSearchHelper.Parse(_searchText);
             bool hasCategory = _categoryFilter != null;
+            bool hasModFilter = !string.IsNullOrEmpty(_selectedModKey);
 
             // Build a lookup of which recipes should be visible and their current canCraft state.
             // Reused rather than reallocated: on a 14 000-recipe world a fresh dictionary is ~400 KB,
@@ -787,6 +802,7 @@ namespace TerraStorage.Content.UI.Elements
                 int itemType = entry.recipe.createItem.type;
                 bool isFav = player.IsRecipeFavorited(entry.recipe);
                 if (!isFav && !_showUncraftable && !entry.canCraft) continue;
+                if (hasModFilter && !ItemSearchHelper.IsFromMod(itemType, _selectedModKey)) continue;
                 if (hasSearch && !ItemSearchHelper.Matches(itemType, searchMode, searchQuery)) continue;
                 if (hasCategory && !_categoryFilter.PassesFilter(itemType)) continue;
                 desired[entry.recipe] = entry.canCraft;

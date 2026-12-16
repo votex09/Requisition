@@ -50,6 +50,8 @@ namespace TerraStorage.Content.UI
         private const float TabsHeight = 25f;
         private const float SearchBarY = 35f;
         private const float SearchBarHeight = 30f;
+        private const float ModSelectorWidth = 160f;
+        private const float ModSelectorGap = 6f;
         private const float FilterBarY = 70f;
         private const float FilterBarHeight = 26f;
         private const float SortBarY = 96f;
@@ -61,6 +63,8 @@ namespace TerraStorage.Content.UI
 
         private TSWindowElement _mainPanel;
         private StorageSearchBar _searchBar;
+        private UIModSelector _modSelector;
+        private UIElement _modSelectorOverlay;
         private UICategoryFilterBar _filterBar;
         private UIItemGrid _itemGrid;
         private UICraftingPanel _craftingPanel;
@@ -125,6 +129,7 @@ namespace TerraStorage.Content.UI
         // refreshes disk connections and the displayed item list.
         public void ClearSearch() => _searchBar?.Clear();
         public void DeactivateSearch() => _searchBar?.Unfocus();
+        public void CloseModSelector() => _modSelector?.CloseList();
 
         public bool IsMouseOverPanel() => _mainPanel?.ContainsPoint(Main.MouseScreen) == true;
 
@@ -274,14 +279,45 @@ namespace TerraStorage.Content.UI
             if (RequisitionConfig.Instance?.EnableResearchDuplication == true)
                 EnsureResearchTab();
 
-            // Search bar
+            // Search bar (leaves room on the right for the mod selector button)
             _searchBar = new StorageSearchBar();
-            _searchBar.Width.Set(-30, 1f);
+            _searchBar.Width.Set(-30f - ModSelectorWidth - ModSelectorGap, 1f);
             _searchBar.Height.Set(SearchBarHeight, 0f);
             _searchBar.Left.Set(10, 0f);
             _searchBar.Top.Set(SearchBarY, 0f);
             _searchBar.OnTextChanged += OnSearchChanged;
             _mainPanel.Append(_searchBar);
+
+            // Mod selector drop-down list beside the search bar
+            _modSelector = new UIModSelector();
+            _modSelector.Width.Set(ModSelectorWidth, 0f);
+            _modSelector.Height.Set(SearchBarHeight, 0f);
+            _modSelector.Left.Set(-(ModSelectorWidth + 20f), 1f);
+            _modSelector.Top.Set(SearchBarY, 0f);
+            _modSelector.OnSelectionChanged += OnModFilterChanged;
+            _modSelector.OnOpenChanged += OnModSelectorOpenChanged;
+            _mainPanel.Append(_modSelector);
+
+            // Full-panel click catcher installed only while the mod list is open, so any click
+            // outside the list closes it rather than activating the control underneath.
+            _modSelectorOverlay = new UIElement();
+            _modSelectorOverlay.Width.Set(0, 1f);
+            _modSelectorOverlay.Height.Set(0, 1f);
+            _modSelectorOverlay.OnLeftClick += (evt, el) =>
+            {
+                _modSelector.CloseList();
+                UIClickBlocker.Consume();
+            };
+            _modSelectorOverlay.OnRightClick += (evt, el) =>
+            {
+                _modSelector.CloseList();
+                UIClickBlocker.Consume();
+            };
+            _modSelectorOverlay.OnMiddleClick += (evt, el) =>
+            {
+                _modSelector.CloseList();
+                UIClickBlocker.Consume();
+            };
 
             // Category filter bar
             _filterBar = new UICategoryFilterBar();
@@ -429,6 +465,7 @@ namespace TerraStorage.Content.UI
                     _mainPanel.Append(_searchBar);
                     _mainPanel.Append(_filterBar);
                     _mainPanel.Append(_sortBar);
+                    _mainPanel.Append(_modSelector);
                     break;
                 case ActiveTab.Extras:
                     if (_extrasPanel != null)
@@ -437,6 +474,7 @@ namespace TerraStorage.Content.UI
                     _mainPanel.Append(_searchBar);
                     _mainPanel.Append(_filterBar);
                     _mainPanel.Append(_sortBar);
+                    _mainPanel.Append(_modSelector);
                     break;
                 case ActiveTab.Research:
                     if (_researchPanel != null)
@@ -445,6 +483,7 @@ namespace TerraStorage.Content.UI
                     _mainPanel.Append(_searchBar);
                     _mainPanel.Append(_filterBar);
                     _mainPanel.Append(_sortBar);
+                    _mainPanel.Append(_modSelector);
                     break;
             }
 
@@ -465,13 +504,17 @@ namespace TerraStorage.Content.UI
                     // RefreshDiskConnections pushes disk/station/condition sets to _craftingPanel.
                     RefreshDiskConnections();
                     _craftingPanel.SetCategoryFilter(_filterBar);
+                    _craftingPanel.SetModFilter(_modSelector?.SelectedModKey ?? "");
                     _craftingPanel.SetSearchText(_searchBar.SearchText);
                     break;
                 case ActiveTab.Disks:
                     // Hide search/filter/sort bars — not needed for the Disks tab.
+                    _modSelector?.CloseList();
                     _mainPanel.RemoveChild(_searchBar);
                     _mainPanel.RemoveChild(_filterBar);
                     _mainPanel.RemoveChild(_sortBar);
+                    if (_modSelector != null)
+                        _mainPanel.RemoveChild(_modSelector);
                     _diskPanel.SetTerminal(_terminal);
                     _diskPanel.SetDiskIds(_connectedDiskIds);
                     _diskPanel.SetStations(_availableStations, _availableConditions);
@@ -480,17 +523,23 @@ namespace TerraStorage.Content.UI
                     break;
                 case ActiveTab.Extras:
                     // The Extras tab owns the whole content area: hide the storage chrome.
+                    _modSelector?.CloseList();
                     _mainPanel.RemoveChild(_searchBar);
                     _mainPanel.RemoveChild(_filterBar);
                     _mainPanel.RemoveChild(_sortBar);
+                    if (_modSelector != null)
+                        _mainPanel.RemoveChild(_modSelector);
                     _mainPanel.Append(_extrasPanel);
                     break;
                 case ActiveTab.Research:
                     // The Research tab owns the whole content area: hide the storage chrome, then
                     // rebuild the researched list from the player's current research state.
+                    _modSelector?.CloseList();
                     _mainPanel.RemoveChild(_searchBar);
                     _mainPanel.RemoveChild(_filterBar);
                     _mainPanel.RemoveChild(_sortBar);
+                    if (_modSelector != null)
+                        _mainPanel.RemoveChild(_modSelector);
                     _researchPanel.Rebuild();
                     _mainPanel.Append(_researchPanel);
                     break;
@@ -627,12 +676,17 @@ namespace TerraStorage.Content.UI
             // Parsed once: the query is the same for every item in the sweep below.
             var (searchMode, searchQuery) = ItemSearchHelper.Parse(search);
             bool hasFilter = _filterBar != null;
+            string modKey = _modSelector?.SelectedModKey ?? "";
+            bool hasModFilter = !string.IsNullOrEmpty(modKey);
 
             var favorited = new List<ConsolidatedItem>();
             var regular = new List<ConsolidatedItem>();
 
             foreach (var ci in _cachedItems)
             {
+                if (hasModFilter && !ItemSearchHelper.IsFromMod(ci.ItemType, modKey))
+                    continue;
+
                 if (player.IsItemFavorited(ci.ItemType, ci.PrefixId))
                 {
                     favorited.Add(ci);
@@ -748,6 +802,35 @@ namespace TerraStorage.Content.UI
                 _craftingPanel.SetSearchText(text);
             else if (_activeTab == ActiveTab.Storage)
                 FilterAndDisplayItems();
+        }
+
+        private void OnModFilterChanged(string modKey)
+        {
+            if (_activeTab == ActiveTab.Crafting)
+                _craftingPanel.SetModFilter(modKey);
+            else if (_activeTab == ActiveTab.Storage)
+                FilterAndDisplayItems();
+        }
+
+        private void OnModSelectorOpenChanged(bool open)
+        {
+            if (_mainPanel == null || _modSelector == null || _modSelectorOverlay == null)
+                return;
+
+            if (open)
+            {
+                // Overlay sits above every other child; the selector is re-appended above the
+                // overlay so its button and list stay clickable while the list is open.
+                _mainPanel.RemoveChild(_modSelector);
+                _mainPanel.Append(_modSelectorOverlay);
+                _mainPanel.Append(_modSelector);
+                _modSelectorOverlay.Recalculate();
+                _modSelector.Recalculate();
+            }
+            else
+            {
+                _mainPanel.RemoveChild(_modSelectorOverlay);
+            }
         }
 
         private void OnItemAltClicked(ConsolidatedItem item)
