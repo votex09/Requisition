@@ -63,7 +63,7 @@ namespace TerraStorage.Content.UI.Elements
                             : new Color(150, 170, 215);
             Utils.DrawBorderString(sb, _text,
                 new Vector2(dims.X + (dims.Width - textSize.X) / 2f,
-                            dims.Y + (dims.Height - textSize.Y) / 2f),
+                            dims.Y + (dims.Height - textSize.Y) / 2f + textSize.Y * UIControls.ButtonNudgeFrac),
                 textColor, 0.75f);
 
             if (_hovered)

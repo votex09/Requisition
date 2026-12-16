@@ -90,12 +90,19 @@ namespace TerraStorage.Tests
             AuthorizationIsWiredIntoTheHandlers();
             BandOfDoorIsPayableFromStacksThatStandAlone();
             SeparateStacksKeepTheirStateThroughARefund();
+            SynthesizedResearchIngredientIsNotRefunded();
+            SynthesizedResearchIngredientIsConsumedOnSuccess();
             BandOfDoorFixtureBuildsTheReportedPlan();
             NetworkDrainsInOneSweep();
             TakeBackRecoversTheRunsOwnStack();
             RefundKeepsThePlayersStackNotTheLastOne();
             AStateBoundaryEndsTheDrawWithinOneDisk();
             DefragmentSweepMovesStacksWithoutLosingAny();
+            SellValueHonoursTheConfiguredRate();
+            DuplicateSellSelectionRespectsModeAndKeepCount();
+            StationAutoPopulateCoversTheMostMissingStations();
+            ResearchGatesAndSpawnAmounts();
+            ResearchProgressFromStorageArithmetic();
 
             Console.WriteLine($"\n=== {_pass} passed, {_fail} failed ===");
             if (_fail > 0)
@@ -1865,7 +1872,7 @@ namespace TerraStorage.Tests
         private static void MaterialTransactionIsAtomic()
         {
             Section("Material consumption is all-or-nothing");
-            const int IRON = 1, GOLD = 2, GLASS = 3, SAND = 4;
+            const int IRON = 1, GOLD = 2, GLASS = 3, SAND = 4, RES = 5;
 
             var stocked = new FakeStorage().With(IRON, 10).With(GOLD, 5);
             var neverCrafts = new MaterialConsumer<FakeItem>(stocked, (type, need, bases) => null);
@@ -1924,6 +1931,17 @@ namespace TerraStorage.Tests
             IsTrue(skipper.TryConsume(new[] { (IRON, 0), (GOLD, -3) }), "TX-07 zero and negative requirements cost nothing");
             Eq(skipping.CountItem(IRON), 10, "TX-07a storage untouched");
 
+            // A researched material (research-as-free-ingredients): unlimited, so the consumer must NOT
+            // try to craft its shortfall - that resolves to a free direct extract and reports failure.
+            // It is synthesised at extract time instead. The null shortfall callback proves the craft
+            // path is never taken for the researched type; the consume still succeeds.
+            var researched = new FakeStorage().With(IRON, 10);
+            researched.SynthesizableTypes.Add(RES);
+            var researchConsumer = new MaterialConsumer<FakeItem>(researched, (type, need, bases) => null);
+            IsTrue(researchConsumer.TryConsume(new[] { (IRON, 10), (RES, 7) }), "TX-08 a researched material is consumed from nothing");
+            Eq(researched.CountItem(IRON), 0, "TX-08a the paid material was consumed");
+            Eq(researched.CountItem(RES), 0, "TX-08b the synthesised researched material was consumed, not stored");
+
             // F4: the first material is short but craftable (crafted from SAND), the second is
             // unobtainable. The whole list must be refused AND storage must be left exactly as it
             // was: the crafted glass must not be refunded while the sand it was made from is gone.
@@ -1936,9 +1954,9 @@ namespace TerraStorage.Tests
                 bases[SAND] = 12;
                 return new FakeItem { Type = GLASS, Stack = need - 4 };
             });
-            IsFalse(craftedRefund.TryConsume(new[] { (GLASS, 10), (GOLD, 5) }), "TX-08 a craft then a later shortfall refuses the list");
-            Eq(craftedThenFail.CountItem(SAND), 20, "TX-08b the sand the craft consumed is restored");
-            Eq(craftedThenFail.CountItem(GLASS), 4, "TX-08c the crafted glass is not left behind");
+            IsFalse(craftedRefund.TryConsume(new[] { (GLASS, 10), (GOLD, 5) }), "TX-09 a craft then a later shortfall refuses the list");
+            Eq(craftedThenFail.CountItem(SAND), 20, "TX-09b the sand the craft consumed is restored");
+            Eq(craftedThenFail.CountItem(GLASS), 4, "TX-09c the crafted glass is not left behind");
         }
 
         // ---- A plan that cannot finish must leave storage exactly as it found it ----
@@ -2507,6 +2525,47 @@ namespace TerraStorage.Tests
             Eq(withConjured.CountItem(IRON), 2, "ID-04a with the iron refunded");
         }
 
+        // Research-as-free-ingredients: a synthesised researched unit is not the player's, so an
+        // aborted craft must not leave it in storage (that would be free duplication). The refund
+        // withholds synthesized handles in full.
+        private static void SynthesizedResearchIngredientIsNotRefunded()
+        {
+            Section("An aborted research-craft does not leave the synthesised item in storage");
+            const int RES = 40, IRON = 3, TARGET = 4, GOLD = 8;
+
+            // RES is researched (synthesizable) but not physically held; the first step is paid only
+            // by synthesising it. The second step needs GOLD, which is absent, so the craft aborts.
+            var storage = new FakeStorage().With(IRON, 2);
+            storage.SynthesizableTypes.Add(RES);
+
+            var chain = Steps(
+                (new[] { (RES, 1), (IRON, 2) }, TARGET, 1),
+                (new[] { (TARGET, 1), (GOLD, 1) }, 99, 1));
+            var made = new PlanExecutor<FakeItem>(storage).Run(chain, 1, new FakeStepProducer(chain));
+
+            Eq(storage.StackOf(made), 0, "RW-01 the unpayable chain produces nothing");
+            Eq(storage.CountItem(IRON), 2, "RW-02 the player's iron is refunded");
+            Eq(storage.CountItem(RES), 0, "RW-03 the synthesised researched item is NOT left in storage");
+        }
+
+        // The success path: a craft paid partly by a synthesised researched item completes, and the
+        // synthesised units are consumed (not stored), leaving the player's own stock untouched.
+        private static void SynthesizedResearchIngredientIsConsumedOnSuccess()
+        {
+            Section("A research-craft that succeeds consumes the synthesised ingredient, stores none of it");
+            const int RES = 40, IRON = 3, TARGET = 4;
+
+            var storage = new FakeStorage().With(IRON, 2);
+            storage.SynthesizableTypes.Add(RES);
+
+            var chain = Steps((new[] { (RES, 1), (IRON, 2) }, TARGET, 1));
+            var made = new PlanExecutor<FakeItem>(storage).Run(chain, 1, new FakeStepProducer(chain));
+
+            Eq(storage.StackOf(made), 1, "RW-04 the craft produces the target");
+            Eq(storage.CountItem(IRON), 0, "RW-05 the iron was consumed");
+            Eq(storage.CountItem(RES), 0, "RW-06 the synthesised researched item was consumed, not stored");
+        }
+
 
         // ---- The reported recipe, against the real recipe graph ----
         // A three-hop slice of the /tsdump the bug was reported from, so the plan under test is the
@@ -2619,8 +2678,11 @@ namespace TerraStorage.Tests
                 "Content/UI/Elements/UIDiskPanel.cs",
                 "Content/UI/Elements/UISortBar.cs",
                 "Content/UI/Encyclopedia/EncyclopediaState.cs",
+                "Content/UI/Extras/ExtrasPanel.cs",
+                "Content/UI/Extras/ResearchPanel.cs",
                 "Content/UI/FavoritedRecipesPanelSystem.cs",
                 "Content/UI/TerminalUIState.cs",
+                "Content/UI/UIControls.cs",
                 "Content/UI/UIFavoritedRecipesPanel.cs"
             };
 
@@ -4587,6 +4649,163 @@ namespace TerraStorage.Tests
 
         private static void Section(string title) => Console.WriteLine($"-- {title}");
 
+        // ---- Scenario: the sell-value money rule (Ky's spec) ----
+        private static void SellValueHonoursTheConfiguredRate()
+        {
+            // Worthless gear (NPC value 0 or 1) sells for nothing at any rate below full.
+            Eq(SellValueRule.For(0, 20), 0L, "SV-01 value 0 at 20% pays 0");
+            Eq(SellValueRule.For(1, 20), 0L, "SV-02 value 1 at 20% pays 0");
+            Eq(SellValueRule.For(1, 50), 0L, "SV-03 value 1 at 50% pays 0");
+            // At 100% the item is worth exactly its value, no discount, no floor override.
+            Eq(SellValueRule.For(1, 100), 1L, "SV-04 value 1 at 100% pays full (1)");
+            Eq(SellValueRule.For(0, 100), 0L, "SV-05 value 0 at 100% pays 0");
+            Eq(SellValueRule.For(100, 100), 100L, "SV-06 value 100 at 100% pays full");
+            // A rate above 100 is treated as full (the slider caps at 100 anyway).
+            Eq(SellValueRule.For(100, 150), 100L, "SV-07 rate above 100 pays full");
+            // Ordinary discount.
+            Eq(SellValueRule.For(100, 20), 20L, "SV-08 value 100 at 20% pays 20");
+            Eq(SellValueRule.For(10, 50), 5L, "SV-09 value 10 at 50% pays 5");
+            // Floor at 1 copper for cheap-but-not-worthless gear, including a 0% rate.
+            Eq(SellValueRule.For(100, 0), 1L, "SV-10 value 100 at 0% floors at 1");
+            Eq(SellValueRule.For(3, 20), 1L, "SV-11 value 3 at 20% (0.6) floors at 1");
+            Eq(SellValueRule.For(2, 20), 1L, "SV-12 value 2 at 20% (0.4) floors at 1");
+            // Truncation toward zero, then the floor.
+            Eq(SellValueRule.For(7, 50), 3L, "SV-13 value 7 at 50% truncates 3.5 to 3");
+        }
+
+        // ---- Scenario: which duplicate copies a sell keeps vs sells ----
+        private static void DuplicateSellSelectionRespectsModeAndKeepCount()
+        {
+            static List<int> Sell(SellMatchMode mode, int keep, params (int type, int prefix, int value)[] items)
+            {
+                var cs = items.Select(i => new SellCandidate(i.type, i.prefix, i.value)).ToList();
+                return DuplicateSellRule.IndicesToSell(cs, mode, keep);
+            }
+
+            // KeepBestPrefix keeps the highest-value copy of each type.
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 1, (100, 0, 50), (100, 1, 80), (100, 2, 30))
+                .Aggregate("", (a, i) => a + i), "02", "DS-01 keep best prefix keeps the 80, sells the other two");
+            // Keep 2 of three sells only the lowest-value one.
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 2, (100, 0, 50), (100, 1, 80), (100, 2, 30))
+                .Aggregate("", (a, i) => a + i), "2", "DS-02 keep 2 sells the cheapest");
+            // Ties keep the earlier scan position (stable).
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 1, (100, 0, 50), (100, 1, 50))
+                .Aggregate("", (a, i) => a + i), "1", "DS-03 equal values keep the first, sell the second");
+
+            // KeepFirstFound keeps the first keepCount in scan order regardless of value.
+            Eq(Sell(SellMatchMode.KeepFirstFound, 1, (100, 0, 50), (100, 1, 80), (100, 2, 30))
+                .Aggregate("", (a, i) => a + i), "12", "DS-04 keep first found keeps idx0, sells the rest");
+
+            // ExactMatchesOnly keeps up to keepCount of each exact type+prefix.
+            Eq(Sell(SellMatchMode.ExactMatchesOnly, 1, (100, 0, 50), (100, 0, 50), (100, 1, 50))
+                .Aggregate("", (a, i) => a + i), "1", "DS-05 exact matches sells the surplus of the identical pair only");
+            Eq(Sell(SellMatchMode.ExactMatchesOnly, 2, (100, 0, 5), (100, 0, 5), (100, 0, 5))
+                .Aggregate("", (a, i) => a + i), "2", "DS-06 exact matches keep 2 of three identical");
+
+            // Multiple types are grouped independently.
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 1, (100, 0, 1), (100, 0, 2), (100, 0, 3), (200, 0, 1), (200, 0, 2))
+                .Aggregate("", (a, i) => a + i), "013", "DS-07 each type keeps its best, sells the rest");
+
+            // Edge cases: nothing to sell, and a keepCount below 1 is clamped to 1.
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 1, (100, 0, 5)).Count, 0, "DS-08 a lone copy is never sold");
+            Eq(Sell(SellMatchMode.KeepBestPrefix, 0, (100, 0, 5), (100, 0, 5))
+                .Aggregate("", (a, i) => a + i), "1", "DS-09 keepCount 0 clamps to 1");
+            Eq(Sell(SellMatchMode.ExactMatchesOnly, 1).Count, 0, "DS-10 empty input sells nothing");
+        }
+
+        // ---- Scenario: filling a Crafting Core's station slots covers the most missing stations ----
+        private static void StationAutoPopulateCoversTheMostMissingStations()
+        {
+            static string Plan(int freeSlots, int[] missing, params (int type, int[] tiles, int rare, int val)[] cands)
+            {
+                var cs = new List<StationCandidate>();
+                foreach (var c in cands) cs.Add(new StationCandidate(c.type, c.tiles, c.rare, c.val));
+                var plan = StationAutoPopulateRule.PlanInsertions(cs, missing, freeSlots);
+                return string.Join(",", plan);
+            }
+
+            // A single station that provides the one missing tile is picked.
+            Eq(Plan(1, new[] { 100 }, (5000, new[] { 100 }, 0, 10)), "5000",
+                "AP-01 the only covering station is inserted");
+            // A candidate that covers no missing tile is never taken.
+            Eq(Plan(1, new[] { 100 }, (5001, new[] { 200 }, 9, 999)), "",
+                "AP-02 a station for a tile we already have is not inserted");
+            // Greedy: the station covering two missing tiles is taken before one covering a single tile.
+            Eq(Plan(2, new[] { 1, 2, 3 }, (900, new[] { 1 }, 0, 0), (901, new[] { 2, 3 }, 0, 0)), "901,900",
+                "AP-03 widest coverage first, then the leftover");
+            // Free slots cap the plan.
+            Eq(Plan(1, new[] { 1, 2, 3 }, (900, new[] { 1 }, 0, 0), (901, new[] { 2, 3 }, 0, 0)), "901",
+                "AP-04 one free slot takes only the widest cover");
+            // Coverage tie broken by rarity, then value.
+            Eq(Plan(1, new[] { 7 }, (700, new[] { 7 }, 1, 500), (701, new[] { 7 }, 3, 1)), "701",
+                "AP-05 equal coverage prefers the rarer station");
+            Eq(Plan(1, new[] { 7 }, (700, new[] { 7 }, 2, 500), (701, new[] { 7 }, 2, 900)), "701",
+                "AP-06 equal coverage and rarity prefers the more valuable station");
+            // Duplicate item types collapse to one entry (one of each station item is enough).
+            Eq(Plan(4, new[] { 42 }, (800, new[] { 42 }, 0, 0), (800, new[] { 42 }, 0, 0)), "800",
+                "AP-07 the same station type is only inserted once");
+            // Stops once every missing tile is covered; does not fill remaining slots with redundant stations.
+            Eq(Plan(4, new[] { 1, 2 }, (600, new[] { 1, 2 }, 0, 0), (601, new[] { 1 }, 0, 0)), "600",
+                "AP-08 stops when all missing tiles are covered");
+            // Edge cases.
+            Eq(Plan(0, new[] { 1 }, (900, new[] { 1 }, 0, 0)), "", "AP-09 no free slots inserts nothing");
+            Eq(Plan(4, new int[0], (900, new[] { 1 }, 0, 0)), "", "AP-10 nothing missing inserts nothing");
+            Eq(Plan(4, new[] { 1 }), "", "AP-11 no candidates inserts nothing");
+        }
+
+        private static void ResearchGatesAndSpawnAmounts()
+        {
+            // TabVisible: every gate must hold. The three args are (featureEnabled, journeyMode,
+            // singlePlayer). No research disk is required - a Journey world with the flag on is enough.
+            IsTrue(ResearchRule.TabVisible(true, true, true), "RD-01 all gates on -> tab shows");
+            IsFalse(ResearchRule.TabVisible(false, true, true), "RD-02 feature flag off -> hidden");
+            IsFalse(ResearchRule.TabVisible(true, false, true), "RD-03 not Journey Mode -> hidden");
+            IsFalse(ResearchRule.TabVisible(true, true, false), "RD-04 multiplayer -> hidden");
+            IsFalse(ResearchRule.TabVisible(false, false, false), "RD-05 all gates off -> hidden");
+            IsFalse(ResearchRule.TabVisible(true, false, false), "RD-06 journey but multiplayer -> hidden");
+
+            // CanDuplicate: only fully-researched items.
+            IsTrue(ResearchRule.CanDuplicate(true), "RD-07 a researched item can be duplicated");
+            IsFalse(ResearchRule.CanDuplicate(false), "RD-08 an unresearched item cannot");
+
+            // StackToSpawn: capped at the item's own max stack.
+            Eq(ResearchRule.StackToSpawn(1, 999), 1, "RD-09 a single click spawns one");
+            Eq(ResearchRule.StackToSpawn(999, 999), 999, "RD-10 a full-stack request on a stackable");
+            Eq(ResearchRule.StackToSpawn(999, 1), 1, "RD-11 a full-stack request on a maxStack 1 item caps at 1");
+            Eq(ResearchRule.StackToSpawn(50, 99), 50, "RD-12 a request under the cap is honoured");
+            Eq(ResearchRule.StackToSpawn(0, 999), 0, "RD-13 a zero request spawns nothing");
+            Eq(ResearchRule.StackToSpawn(-5, 999), 0, "RD-14 a negative request spawns nothing");
+            Eq(ResearchRule.StackToSpawn(1, 0), 0, "RD-15 a zero max stack spawns nothing");
+        }
+
+        private static void ResearchProgressFromStorageArithmetic()
+        {
+            // IsResearchable: only items with a positive requirement.
+            IsTrue(ResearchProgressRule.IsResearchable(10), "RP-01 a positive requirement is researchable");
+            IsFalse(ResearchProgressRule.IsResearchable(0), "RP-02 needed 0 is not researchable");
+            IsFalse(ResearchProgressRule.IsResearchable(-1), "RP-03 negative needed is not researchable");
+
+            // IsComplete.
+            IsTrue(ResearchProgressRule.IsComplete(10, 10), "RP-04 current == needed is complete");
+            IsTrue(ResearchProgressRule.IsComplete(15, 10), "RP-05 current > needed is complete");
+            IsFalse(ResearchProgressRule.IsComplete(9, 10), "RP-06 current < needed is not complete");
+            IsFalse(ResearchProgressRule.IsComplete(0, 0), "RP-07 needed 0 is never complete");
+
+            // Remaining.
+            Eq(ResearchProgressRule.Remaining(0, 10), 10, "RP-08 untouched needs the full amount");
+            Eq(ResearchProgressRule.Remaining(4, 10), 6, "RP-09 partial needs the difference");
+            Eq(ResearchProgressRule.Remaining(10, 10), 0, "RP-10 complete needs none");
+            Eq(ResearchProgressRule.Remaining(0, 0), 0, "RP-11 not-researchable needs none");
+
+            // CanResearchFromStorage.
+            IsTrue(ResearchProgressRule.CanResearchFromStorage(0, 10, 10), "RP-12 exactly enough can research");
+            IsTrue(ResearchProgressRule.CanResearchFromStorage(4, 10, 6), "RP-13 exactly the remainder can research");
+            IsFalse(ResearchProgressRule.CanResearchFromStorage(4, 10, 5), "RP-14 one short cannot research");
+            IsTrue(ResearchProgressRule.CanResearchFromStorage(4, 10, 999), "RP-15 plenty can research");
+            IsTrue(ResearchProgressRule.CanResearchFromStorage(10, 10, 5), "RP-16 already complete: remaining 0, trivially satisfiable");
+            IsFalse(ResearchProgressRule.CanResearchFromStorage(0, 0, 999), "RP-17 not-researchable cannot research");
+        }
+
         private static void Check(bool cond, string name)
         {
             if (cond) { _pass++; Console.WriteLine($"   PASS  {name}"); }
@@ -4594,6 +4813,7 @@ namespace TerraStorage.Tests
         }
 
         private static void Eq(int actual, int expected, string name) => Check(actual == expected, $"{name}  [expected {expected}, got {actual}]");
+        private static void Eq(long actual, long expected, string name) => Check(actual == expected, $"{name}  [expected {expected}, got {actual}]");
         private static void Eq(string actual, string expected, string name) => Check(actual == expected, $"{name}  [expected {expected}, got {actual}]");
         private static void IsTrue(bool c, string n) => Check(c, n);
         private static void IsFalse(bool c, string n) => Check(!c, n);

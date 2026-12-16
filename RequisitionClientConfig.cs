@@ -43,6 +43,30 @@ namespace TerraStorage
             return Math.Clamp(configuredRows, MinimumGridScrollRows, MaximumGridScrollRows);
         }
 
+        [Header("Utilities")]
+
+        // Pure-UX Extras features from FallenStar's "Requisition Extras" addon (github.com/FallenStar08).
+        // These only change what this client displays, so they stay client-side; the world-mutating
+        // Extras toggles (sell duplicates, smart overflow, network-key unlock) are server-side.
+        [DefaultValue(true)]
+        public bool EnableRemoteTooltips { get; set; }
+
+        [DefaultValue(true)]
+        [ReloadRequired]
+        public bool EnableFishingCategory { get; set; }
+
+        [DefaultValue(true)]
+        [ReloadRequired]
+        public bool EnablePetsCategory { get; set; }
+
+        [DefaultValue(true)]
+        public bool EnableChestUnlockMessages { get; set; }
+
+        // Crafting-Core "fill stations" button. Off by default: it is new, moves items from storage
+        // into the Core, and has not been verified in-game yet. Flip on after testing.
+        [DefaultValue(false)]
+        public bool EnableStationAutoPopulate { get; set; }
+
         [Header("CraftingTree")]
 
         [DefaultValue(1.0f)]

@@ -167,8 +167,9 @@ namespace TerraStorage.Content.UI.Elements
 
         // Precomputed per-ingredient data for draw (avoids per-frame CountItem + Any calls).
         // text is the "have/needed" display string, rebuilt in RebuildIngredientCache so the
-        // draw loop never interpolates per frame.
-        private readonly Dictionary<int, (int totalHave, int needed, bool hasRecipe, bool isGroup, bool satisfiable, string text)> _ingredientCache = new();
+        // draw loop never interpolates per frame. isResearched marks a Journey Mode researched
+        // ingredient (research-as-free-ingredients on) so the draw shows an infinity sign.
+        private readonly Dictionary<int, (int totalHave, int needed, bool hasRecipe, bool isGroup, bool satisfiable, bool isResearched, string text)> _ingredientCache = new();
 
         // Scratch for the detail draw loop, so one square is drawn per distinct ingredient type.
         private readonly HashSet<int> _drawnIngredientTypes = new();
@@ -383,12 +384,25 @@ namespace TerraStorage.Content.UI.Elements
         private void StartRecursivePass()
         {
             RecipeResolver.MaxDepth = _recursionDepth;
-            _deferredAvailable = new Dictionary<int, int>(_cachedAvailable);
+            _deferredAvailable = WithResearched(new Dictionary<int, int>(_cachedAvailable));
             _deferredReachable = null; // computed on the first deferred frame
             _deferredIngCache = new Dictionary<(int ctx, int group, int type, int stack), bool>();
             _deferredRecursiveIndex = 0;
             _deferredRecursiveActive = true;
             _recursiveRestartPending = false;
+        }
+
+        // Folds Journey Mode researched items (research-as-free-ingredients) into an availability
+        // map as a large-but-safe count, so craftability checks treat them as unlimited stock. The
+        // resolver caps any single draw at the ingredient need, so the large figure never overflows
+        // a subtraction. Returns the map unchanged when the feature is off (hook null).
+        private static Dictionary<int, int> WithResearched(Dictionary<int, int> available)
+        {
+            var researched = RecipeResolver.ResearchedItemTypes?.Invoke();
+            if (researched != null)
+                foreach (int type in researched)
+                    available[type] = int.MaxValue / 4;
+            return available;
         }
 
         // Syncs the selected recipe's cached craftability from the master list. Used after the
@@ -411,6 +425,7 @@ namespace TerraStorage.Content.UI.Elements
         private void StripRecursiveCraftFlags()
         {
             var available = _cachedAvailable;
+            var researched = RecipeResolver.ResearchedItemTypes?.Invoke();
             for (int i = 0; i < _allRecipes.Count; i++)
             {
                 var (recipe, canCraft) = _allRecipes[i];
@@ -424,6 +439,9 @@ namespace TerraStorage.Content.UI.Elements
                 foreach (var ing in recipe.requiredItem)
                 {
                     if (ing.type <= ItemID.None) continue;
+                    // A researched item is unlimited, so it satisfies the slot directly (not via a
+                    // recursive sub-craft) and must not be stripped when Recursive is turned off.
+                    if (researched != null && researched.Contains(ing.type)) continue;
                     int needed = ing.stack;
                     bool found = ing.type != outputType
                         && available.TryGetValue(ing.type, out int have) && have >= needed;
@@ -539,6 +557,13 @@ namespace TerraStorage.Content.UI.Elements
             // Only re-check ingredient availability for affected recipes.
             // Stations and conditions don't change between frames — skip those checks.
             bool anyChanged = false;
+
+            // Research-as-free-ingredients: a researched item is unlimited, so it always satisfies an
+            // ingredient slot here even with no physical stock. Without this, a storage change re-runs
+            // this check off physical counts alone and demotes a researched-only recipe (e.g. a
+            // Workbench needing researched wood) out of the craftable list, even though it crafts.
+            var researched = RecipeResolver.ResearchedItemTypes?.Invoke();
+
             foreach (int i in affectedIndices)
             {
                 var (recipe, oldCanCraft) = _allRecipes[i];
@@ -554,6 +579,7 @@ namespace TerraStorage.Content.UI.Elements
                 foreach (var ing in recipe.requiredItem)
                 {
                     if (ing.type <= ItemID.None) continue;
+                    if (researched != null && researched.Contains(ing.type)) continue; // unlimited
                     if (ing.type != outputType
                         && current.TryGetValue(ing.type, out int have) && have >= ing.stack) continue;
 
@@ -649,13 +675,17 @@ namespace TerraStorage.Content.UI.Elements
             if (affected.Count == 0) return;
 
             var core = new CoreResolver(new TerrariaRecipeEnvironment(_availableStations, _availableConditions)) { MaxDepth = _recursionDepth };
-            var reachable = core.ComputeReachableTypes(current);
+            // Judge craftability against researched-inflated availability (a researched item is
+            // unlimited), while change detection above stays on physical counts. Otherwise a storage
+            // change demotes a researched-only recipe out of the craftable list.
+            var effective = WithResearched(new Dictionary<int, int>(current));
+            var reachable = core.ComputeReachableTypes(effective);
             var ingCache = new Dictionary<(int ctx, int group, int type, int stack), bool>();
             bool anyChanged = false;
             foreach (int i in affected)
             {
                 var (recipe, was) = _allRecipes[i];
-                bool now = core.IsRecipeCraftable(TerrariaRecipeEnvironment.ToCore(recipe), reachable, current, ingCache);
+                bool now = core.IsRecipeCraftable(TerrariaRecipeEnvironment.ToCore(recipe), reachable, effective, ingCache);
                 if (now != was)
                 {
                     _allRecipes[i] = (recipe, now);
@@ -1018,6 +1048,16 @@ namespace TerraStorage.Content.UI.Elements
             // count. The core also folds duplicate slots of one item into a single view, so the
             // needed figure here is the recipe's real total for that item.
             var available = StorageWorldSystem.Instance.GetItemCounts(_diskIds);
+
+            // Research-as-free-ingredients: a researched item is unlimited for crafting, so fold it
+            // into the availability pool (the resolver caps a draw at the need, so a huge figure is
+            // safe) and remember which types are researched so the draw shows an infinity sign. The
+            // hook is null unless the feature is on (flag + Journey Mode + single-player).
+            var researched = RecipeResolver.ResearchedItemTypes?.Invoke();
+            if (researched != null)
+                foreach (int type in researched)
+                    available[type] = int.MaxValue / 2;
+
             var core = new CoreResolver(new TerrariaRecipeEnvironment(_availableStations, _availableConditions))
                 { MaxDepth = _recursionDepth };
             var coreRecipe = TerrariaRecipeEnvironment.ToCore(_selectedRecipe);
@@ -1025,12 +1065,15 @@ namespace TerraStorage.Content.UI.Elements
             // The "have/needed" string is built here so the draw loop reads instead of interpolating.
             foreach (var view in core.ComputeIngredientPreview(coreRecipe, available, _craftAmount))
             {
+                bool isResearched = researched != null && researched.Contains(view.Type);
                 bool craftableShortfall = view.TotalHave < view.Needed && view.Satisfiable;
-                string text = craftableShortfall
-                    ? $"{view.Needed}/{view.Needed}"
-                    : $"{view.TotalHave}/{view.Needed}";
+                string text = isResearched
+                    ? "\u221e"
+                    : craftableShortfall
+                        ? $"{view.Needed}/{view.Needed}"
+                        : $"{view.TotalHave}/{view.Needed}";
                 _ingredientCache[view.Type] =
-                    (view.TotalHave, view.Needed, view.HasRecipe, view.IsGroup, view.Satisfiable, text);
+                    (view.TotalHave, view.Needed, view.HasRecipe, view.IsGroup, view.Satisfiable, isResearched, text);
             }
         }
 
@@ -1764,10 +1807,7 @@ namespace TerraStorage.Content.UI.Elements
             var cbRect = new Rectangle(cbX, cbY, checkboxSize, checkboxSize);
             _cleanCraftCheckRect = cbRect;
             bool cbHover = cbRect.Contains(Main.MouseScreen.ToPoint());
-            Color cbBg = cbHover ? new Color(83, 104, 181)
-                       : _cleanCraft ? new Color(80, 130, 60)
-                       : new Color(53, 74, 141);
-            Utils.DrawInvBG(spriteBatch, cbRect, cbBg);
+            UIControls.CheckboxBox(spriteBatch, cbX, cbY + checkboxSize / 2f, checkboxSize, _cleanCraft, cbHover);
             if (cbHover)
             {
                 Main.LocalPlayer.mouseInterface = true;
@@ -1780,10 +1820,7 @@ namespace TerraStorage.Content.UI.Elements
             var invCbRect = new Rectangle(invCbX, cbY, checkboxSize, checkboxSize);
             _craftToInvCheckRect = invCbRect;
             bool invCbHover = invCbRect.Contains(Main.MouseScreen.ToPoint());
-            Color invCbBg = invCbHover ? new Color(83, 104, 181)
-                          : _craftToInventory ? new Color(80, 130, 60)
-                          : new Color(53, 74, 141);
-            Utils.DrawInvBG(spriteBatch, invCbRect, invCbBg);
+            UIControls.CheckboxBox(spriteBatch, invCbX, cbY + checkboxSize / 2f, checkboxSize, _craftToInventory, invCbHover);
             if (invCbHover)
             {
                 Main.LocalPlayer.mouseInterface = true;
@@ -1797,10 +1834,7 @@ namespace TerraStorage.Content.UI.Elements
             var lockCbRect = new Rectangle(lockCbX, cbY, checkboxSize, checkboxSize);
             _lockCheckRect = lockCbRect;
             bool lockHover = lockCbRect.Contains(Main.MouseScreen.ToPoint());
-            Color lockBg = lockHover ? new Color(83, 104, 181)
-                         : _lockRecipe ? new Color(80, 130, 60)
-                         : new Color(53, 74, 141);
-            Utils.DrawInvBG(spriteBatch, lockCbRect, lockBg);
+            UIControls.CheckboxBox(spriteBatch, lockCbX, cbY + checkboxSize / 2f, checkboxSize, _lockRecipe, lockHover);
             if (lockHover)
             {
                 Main.LocalPlayer.mouseInterface = true;
@@ -2121,6 +2155,7 @@ namespace TerraStorage.Content.UI.Elements
                 int totalHave = cached.totalHave;
                 bool hasRecipe = cached.hasRecipe;
                 bool isGroup = cached.isGroup;
+                bool isResearched = cached.isResearched;
 
                 // Short on this ingredient, but the shared pool can still sub-craft the rest: show it
                 // as satisfiable (orange need/need) instead of a blocking red shortfall. Red is
@@ -2131,7 +2166,8 @@ namespace TerraStorage.Content.UI.Elements
                 bool craftableShortfall = totalHave < needed && cached.satisfiable;
 
                 Color countColor;
-                if (totalHave >= needed)      countColor = Color.LightGreen;
+                if (isResearched)             countColor = Color.LightGreen; // unlimited via research
+                else if (totalHave >= needed) countColor = Color.LightGreen;
                 else if (craftableShortfall)  countColor = Color.Orange;
                 else                          countColor = Color.IndianRed;
 

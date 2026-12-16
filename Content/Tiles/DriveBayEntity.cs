@@ -119,7 +119,9 @@ namespace TerraStorage.Content.Tiles
                 }
                 if (!connected || DiskSlots[i].ModItem is not StorageDiskBase disk)
                 {
-                    SlotDisplayState[i] = 1; // offline
+                    // Not a connected storage disk (disconnected, or a non-disk left in the slot):
+                    // show it offline.
+                    SlotDisplayState[i] = 1;
                     continue;
                 }
                 var data = sys?.GetDiskData(disk.DiskId);
@@ -196,9 +198,16 @@ namespace TerraStorage.Content.Tiles
         // resolved before anything is registered, because the caller that syncs this over the network
         // tells every client the slot's contents afterwards, and a half-completed insert there costs
         // the sender their disk.
+        // A slot accepts a real storage disk (a StorageDiskBase).
+        public static bool IsInsertable(Item item)
+            => item != null && !item.IsAir && item.ModItem is StorageDiskBase;
+
         public bool InsertDisk(Item diskItem, int slot = -1)
         {
-            if (diskItem == null || diskItem.IsAir || diskItem.ModItem is not StorageDiskBase disk)
+            if (diskItem == null || diskItem.IsAir)
+                return false;
+
+            if (diskItem.ModItem is not StorageDiskBase disk)
                 return false;
 
             // Archived disks cannot be inserted — they must be unarchived first (middle-click).

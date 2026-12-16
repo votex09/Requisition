@@ -57,6 +57,12 @@ namespace TerraStorage.Helpers
         // Limits recursive ingredient expansion to prevent infinite loops in circular recipe graphs
         public static int MaxDepth { get; set; } = 10;
 
+        // Journey Mode research-as-free-ingredients hook. When set (single-player, flag on, Journey
+        // Mode, a research disk present), it returns the set of researched item types; the resolver
+        // then treats each as available and WorldCraftingStorage spawns it on extraction. Null (the
+        // default, and always in the test build) means "no research crafting" - unchanged behaviour.
+        public static Func<HashSet<int>> ResearchedItemTypes { get; set; } = null;
+
         // Builds the pure resolver bound to the live recipe world for this request. All recursive
         // decisions are delegated here; the same CoreResolver is exercised directly by the unit tests.
         private static CoreResolver Core(HashSet<int> availableStations, HashSet<CraftingCondition> availableConditions)
@@ -619,6 +625,14 @@ namespace TerraStorage.Helpers
                 items[ci.ItemType] += ci.TotalCount;
             }
 
+            // Journey Mode research-as-free-ingredients: when enabled, every researched item counts as
+            // abundantly available so recipes needing it read as craftable. Null hook (always, in the
+            // test build) leaves this untouched. The matching spawn-on-extract is in WorldCraftingStorage.
+            var researched = ResearchedItemTypes?.Invoke();
+            if (researched != null)
+                foreach (int type in researched)
+                    items[type] = int.MaxValue / 2;
+
             return items;
         }
 
@@ -665,6 +679,7 @@ namespace TerraStorage.Helpers
         private class WorldCraftingStorage : ICraftingStorage<Item>
         {
             private readonly List<Guid> _diskList;
+            private readonly List<Item> _synthesized = new();
 
             public WorldCraftingStorage(List<Guid> diskList)
             {
@@ -684,7 +699,37 @@ namespace TerraStorage.Helpers
             public int CountItem(int itemType) => StorageWorldSystem.Instance.CountItem(_diskList, itemType);
 
             public List<Item> ExtractStacks(int itemType, int amount)
-                => StorageWorldSystem.Instance.ExtractItemStacks(_diskList, itemType, amount);
+            {
+                var physical = StorageWorldSystem.Instance.ExtractItemStacks(_diskList, itemType, amount);
+                int got = 0;
+                foreach (var s in physical) got += s.stack;
+
+                // Research-as-free-ingredients: cover any shortfall from the duplication menu instead
+                // of failing. Only reached when the hook is set (SP + flag + Journey Mode + disk). The
+                // synthesised handle is recorded so a refund withholds it rather than storing free items.
+                var researched = ResearchedItemTypes?.Invoke();
+                if (got < amount && researched != null && researched.Contains(itemType))
+                {
+                    var dup = new Item();
+                    dup.SetDefaults(itemType);
+                    dup.stack = amount - got;
+                    physical.Add(dup);
+                    _synthesized.Add(dup);
+                }
+                return physical;
+            }
+
+            // Handles this run spawned from research (see ExtractStacks). The refund withholds these in
+            // full so an aborted craft never leaves free researched items in storage.
+            public List<Item> SynthesizedHandles() => _synthesized;
+
+            // A researched item is unlimited for crafting (research-as-free-ingredients), so a material
+            // consumer should not try to craft its shortfall - ExtractStacks synthesises it instead.
+            public bool IsFreelyAvailable(int itemType)
+            {
+                var researched = ResearchedItemTypes?.Invoke();
+                return researched != null && researched.Contains(itemType);
+            }
 
             public int ExtractStored(Item stored, int count)
             {

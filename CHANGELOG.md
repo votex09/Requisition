@@ -1,4 +1,17 @@
 # Requisition Changelog
+## [0.6.0]
+
+### Added
+Extras features contributed by **FallenStar** (github.com/FallenStar08), merged from the standalone "Requisition Extras" addon with permission, plus a few of our own. Each can be turned off in the mod config (Mods → Requisition → Config):
+- **Smart Overflow** — when your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal (single-player)
+- **Sell Duplicates** — a new Utilities tab in the Terminal that sells spare copies of unstackable gear held in your network; favourited and unique (per-instance) items are never sold. A **Sell Value** setting controls what fraction of an item's price you get (default 20%; 50% matches selling to an NPC)
+- **Fishing and Pets filters** — new filter buttons in the storage search bar
+- **Live Remote Terminal tooltip** — hovering a bound Remote Terminal shows its coordinates and the network's used/total capacity
+- **Unlock chests from storage** — open a locked chest with a key held in your network while carrying a bound Remote Terminal (single-player)
+- **Fill Stations from Storage** — a button on the Crafting Core that pulls the crafting stations your recipes still need out of your storage network and into the Core's empty slots (off by default)
+- **Research tab** (Journey Mode, off by default) — lists everything you have researched and spawns unlimited copies; greyed items can be finished off by feeding copies from your storage network
+- **Research as free ingredients** (Journey Mode, off by default) — in the Crafting tab, researched items count as unlimited ingredients, so recipes needing them craft without physical stock
+
 ## [0.5.21]
 
 ### Fixed

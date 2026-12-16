@@ -17,6 +17,7 @@ using TerraStorage.Content.Tiles;
 using TerraStorage.Common;
 using TerraStorage.Systems;
 using TerraStorage.Content.UI.Elements;
+using TerraStorage.Content.UI.Extras;
 using TerraStorage.Helpers;
 
 namespace TerraStorage.Content.UI
@@ -74,11 +75,18 @@ namespace TerraStorage.Content.UI
         private List<ConsolidatedItem> _cachedItems = new();
 
         // Tabs
-        private enum ActiveTab { Storage, Crafting, Disks }
+        private enum ActiveTab { Storage, Crafting, Disks, Extras, Research }
         private TSTab _storageTab;
         private TSTab _craftingTab;
         private TSTab _disksTab;
+        private TSTab _extrasTab;
+        private ExtrasPanel _extrasPanel;
+        private TSTab _researchTab;
+        private ResearchPanel _researchPanel;
+        private bool _researchTabAttached;
         private ActiveTab _activeTab;
+        // Right edge of the tab row in the drag-zone hit-test; widens when the Extras tab is shown.
+        private float _tabsRowWidth = 360f;
 
         // Sorting
         private SortMode _currentSort = SortMode.ID;
@@ -190,7 +198,7 @@ namespace TerraStorage.Content.UI
                 // In the tab row: exclude where tabs and close button sit
                 if (mouse.Y >= id.Y && mouse.Y <= id.Y + TabsHeight + 5)
                 {
-                    if (mouse.X < id.X + 360) return false; // three tabs span ~0–360px
+                    if (mouse.X < id.X + _tabsRowWidth) return false; // tabs span ~0–360px (451 with Extras)
                     if (mouse.X > id.X + id.Width - 40) return false; // close button
                 }
                 return true;
@@ -234,6 +242,37 @@ namespace TerraStorage.Content.UI
             _disksTab.Top.Set(TabsY, 0f);
             _disksTab.OnLeftClick += (evt, el) => SwitchTab(ActiveTab.Disks);
             _mainPanel.Append(_disksTab);
+
+            // Utilities tab (Sell Duplicates) — contributed by FallenStar, gated by server config.
+            if (RequisitionConfig.Instance?.EnableSellDuplicatesTab == true)
+            {
+                _tabsRowWidth = 451f;
+                _extrasTab = new TSTab("Utilities");
+                _extrasTab.Width.Set(105, 0f);
+                _extrasTab.Height.Set(TabsHeight, 0f);
+                _extrasTab.Left.Set(346, 0f);
+                _extrasTab.Top.Set(TabsY, 0f);
+                _extrasTab.OnLeftClick += (evt, el) => SwitchTab(ActiveTab.Extras);
+                _mainPanel.Append(_extrasTab);
+
+                // Build the panel now (like _craftingPanel) so the framework initialises it once;
+                // it is only appended to the window when the tab is first shown.
+                // Uses DisksContentY (not ContentY) so it sits right under the tabs - the Extras
+                // tab has no search/filter bars, so ContentY would leave a large empty gap.
+                float extrasHeight = _panelHeight - DisksContentY - 30f;
+                _extrasPanel = new ExtrasPanel(() => _connectedDiskIds, RefreshItems);
+                _extrasPanel.Width.Set(-20, 1f);
+                _extrasPanel.Height.Set(extrasHeight, 0f);
+                _extrasPanel.Left.Set(10, 0f);
+                _extrasPanel.Top.Set(DisksContentY, 0f);
+                _extrasPanel.OnInitialize();
+            }
+
+            // Research tab (Journey Mode duplication via a Research Disk). Built lazily in Update()
+            // rather than here, because this UI initialises once at mod load - building it here would
+            // mean the config flag only took effect after a full reload. See EnsureResearchTab().
+            if (RequisitionConfig.Instance?.EnableResearchDuplication == true)
+                EnsureResearchTab();
 
             // Search bar
             _searchBar = new StorageSearchBar();
@@ -338,6 +377,37 @@ namespace TerraStorage.Content.UI
             RecalculateColumns();
         }
 
+        // Builds the Research tab + panel on first need. Called from OnInitialize when the flag is
+        // already on at load, and from Update() when the flag is toggled on mid-session (the UI is
+        // built once at mod load, so without this the tab would need a reload to appear).
+        private void EnsureResearchTab()
+        {
+            if (_researchTab != null)
+                return;
+
+            float researchLeft = _extrasTab != null ? 458f : 346f;
+            _tabsRowWidth = researchLeft + 105f;
+            _researchTab = new TSTab("Research");
+            _researchTab.Width.Set(105, 0f);
+            _researchTab.Height.Set(TabsHeight, 0f);
+            _researchTab.Left.Set(researchLeft, 0f);
+            _researchTab.Top.Set(TabsY, 0f);
+            _researchTab.OnLeftClick += (evt, el) => SwitchTab(ActiveTab.Research);
+
+            float researchHeight = _panelHeight - DisksContentY - 30f;
+            _researchPanel = new ResearchPanel(
+                () => _sawPressSinceOpen,
+                () => _connectedDiskIds);
+            _researchPanel.Width.Set(-20, 1f);
+            _researchPanel.Height.Set(researchHeight, 0f);
+            _researchPanel.Left.Set(10, 0f);
+            _researchPanel.Top.Set(DisksContentY, 0f);
+
+            // The panel is built after the framework's OnInitialize pass, so initialise it by hand;
+            // the tab is attached by the Update() gate only when the Journey Mode + disk + SP gates hold.
+            _researchPanel.OnInitialize();
+        }
+
         // Switches between the Storage and Crafting tabs, swapping the content-area
         // child elements and refreshing data for the newly active tab.
         private void SwitchTab(ActiveTab tab)
@@ -356,6 +426,22 @@ namespace TerraStorage.Content.UI
                 case ActiveTab.Disks:
                     _mainPanel.RemoveChild(_diskPanel);
                     // Restore the search/filter/sort bars that were hidden for the Disks tab.
+                    _mainPanel.Append(_searchBar);
+                    _mainPanel.Append(_filterBar);
+                    _mainPanel.Append(_sortBar);
+                    break;
+                case ActiveTab.Extras:
+                    if (_extrasPanel != null)
+                        _mainPanel.RemoveChild(_extrasPanel);
+                    // Restore the bars the Extras tab hides.
+                    _mainPanel.Append(_searchBar);
+                    _mainPanel.Append(_filterBar);
+                    _mainPanel.Append(_sortBar);
+                    break;
+                case ActiveTab.Research:
+                    if (_researchPanel != null)
+                        _mainPanel.RemoveChild(_researchPanel);
+                    // Restore the bars the Research tab hides.
                     _mainPanel.Append(_searchBar);
                     _mainPanel.Append(_filterBar);
                     _mainPanel.Append(_sortBar);
@@ -392,6 +478,22 @@ namespace TerraStorage.Content.UI
                     _diskPanel.Refresh();
                     _mainPanel.Append(_diskPanel);
                     break;
+                case ActiveTab.Extras:
+                    // The Extras tab owns the whole content area: hide the storage chrome.
+                    _mainPanel.RemoveChild(_searchBar);
+                    _mainPanel.RemoveChild(_filterBar);
+                    _mainPanel.RemoveChild(_sortBar);
+                    _mainPanel.Append(_extrasPanel);
+                    break;
+                case ActiveTab.Research:
+                    // The Research tab owns the whole content area: hide the storage chrome, then
+                    // rebuild the researched list from the player's current research state.
+                    _mainPanel.RemoveChild(_searchBar);
+                    _mainPanel.RemoveChild(_filterBar);
+                    _mainPanel.RemoveChild(_sortBar);
+                    _researchPanel.Rebuild();
+                    _mainPanel.Append(_researchPanel);
+                    break;
             }
         }
 
@@ -415,6 +517,24 @@ namespace TerraStorage.Content.UI
             _storageTab.Recalculate();
             _craftingTab.Recalculate();
             _disksTab.Recalculate();
+
+            if (_extrasTab != null)
+            {
+                bool extrasSel = _activeTab == ActiveTab.Extras;
+                _extrasTab.Active = extrasSel;
+                _extrasTab.Top.Set(extrasSel ? TabsY - 3 : TabsY, 0f);
+                _extrasTab.Height.Set(extrasSel ? TabsHeight + 3 : TabsHeight, 0f);
+                _extrasTab.Recalculate();
+            }
+
+            if (_researchTab != null)
+            {
+                bool researchSel = _activeTab == ActiveTab.Research;
+                _researchTab.Active = researchSel;
+                _researchTab.Top.Set(researchSel ? TabsY - 3 : TabsY, 0f);
+                _researchTab.Height.Set(researchSel ? TabsHeight + 3 : TabsHeight, 0f);
+                _researchTab.Recalculate();
+            }
         }
 
         private void RefreshDiskConnections()
@@ -869,6 +989,33 @@ namespace TerraStorage.Content.UI
             // If the Crafting Tree selected a recipe, switch to the Crafting tab
             if (CraftingTree.CraftingTreeState.PendingRecipeSelection != null && _activeTab != ActiveTab.Crafting)
                 SwitchTab(ActiveTab.Crafting);
+
+            // Live-gate the Research tab. The flag can be toggled after load, so build the tab on
+            // demand; then show it only while Journey Mode + single-player hold. UIElement has no
+            // Visible in this tML, so show/hide by attaching/detaching the tab. If the gates lapse
+            // while it is open, fall back to Storage.
+            if (RequisitionConfig.Instance?.EnableResearchDuplication == true)
+                EnsureResearchTab();
+
+            if (_researchTab != null)
+            {
+                bool gatesHold = ResearchRule.TabVisible(
+                    true,
+                    Main.GameModeInfo.IsJourneyMode,
+                    Main.netMode != NetmodeID.MultiplayerClient);
+                if (gatesHold && !_researchTabAttached)
+                {
+                    _mainPanel.Append(_researchTab);
+                    _researchTabAttached = true;
+                }
+                else if (!gatesHold && _researchTabAttached)
+                {
+                    _mainPanel.RemoveChild(_researchTab);
+                    _researchTabAttached = false;
+                    if (_activeTab == ActiveTab.Research)
+                        SwitchTab(ActiveTab.Storage);
+                }
+            }
 
             if (_mainPanel.ContainsPoint(Main.MouseScreen))
             {

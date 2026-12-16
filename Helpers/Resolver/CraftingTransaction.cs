@@ -49,6 +49,18 @@ namespace TerraStorage.Helpers.Resolver
         // refund has to recognise. Units with no state to compare are interchangeable, so a plain
         // handle matches any other plain handle of its type.
         bool SameStoredState(TItem first, TItem second);
+
+        // Handles this run created rather than the player owning - Journey Mode research-as-free-
+        // ingredients, which spawns a researched item to cover a shortfall. The refund must withhold
+        // these in full (never re-insert them), or an aborted craft would leave free items in storage.
+        // Empty by default: only research-crafting synthesises, and it is off unless the hook is set.
+        List<TItem> SynthesizedHandles() => new List<TItem>();
+
+        // Whether this type is available in unlimited supply regardless of physical stock (a Journey
+        // Mode researched item under research-as-free-ingredients). When true, a material consumer
+        // skips trying to craft the shortfall - the extract step synthesises it instead - so disk
+        // upgrades needing a researched material behave like the main craft path. False by default.
+        bool IsFreelyAvailable(int itemType) => false;
     }
 
     // Undoing an insert, for both transactions.
@@ -157,6 +169,15 @@ namespace TerraStorage.Helpers.Resolver
         // real materials as leftover.
         public void Refund()
         {
+            // Handles this run synthesised (research-as-free-ingredients) are not the player's and
+            // must never go back into storage - withholding them in full here is what stops an aborted
+            // craft from leaving free items behind. Tracked separately from the conjured-intermediate
+            // bookkeeping so they are not double-counted against a type that also had a real product.
+            var fullyWithheld = new HashSet<TItem>();
+            foreach (TItem synth in _storage.SynthesizedHandles())
+                if (synth != null)
+                    fullyWithheld.Add(synth);
+
             // By handle first, and only then by position. A step's product goes into the first disk
             // with room, which is ahead of any stock the player holds on a later disk, so the
             // conjured handle is NOT reliably the trailing one - withholding purely from the end
@@ -172,6 +193,8 @@ namespace TerraStorage.Helpers.Resolver
             for (int index = _taken.Count - 1; index >= 0; index--)
             {
                 var (item, itemType) = _taken[index];
+                if (fullyWithheld.Contains(item))
+                    continue; // synthesised: withheld in full below, not part of the conjured balance
 
                 _conjured.TryGetValue(itemType, out int outstanding);
                 if (outstanding <= 0)
@@ -190,6 +213,8 @@ namespace TerraStorage.Helpers.Resolver
             for (int index = 0; index < _taken.Count; index++)
             {
                 TItem item = _taken[index].item;
+                if (fullyWithheld.Contains(item))
+                    continue; // synthesised: never returned to storage
                 int stack = _storage.StackOf(item);
                 int drop = withheld[index];
 
@@ -339,6 +364,12 @@ namespace TerraStorage.Helpers.Resolver
         {
             _lastCraftedHandle = default;
             _lastCraftedCount = 0;
+
+            // A researched item (research-as-free-ingredients) is unlimited, so there is no shortfall
+            // to craft: let the extract step synthesise it, matching the main craft path. Without this
+            // the shortfall craft resolves to a direct extract (no steps) and reports failure.
+            if (_storage.IsFreelyAvailable(itemType))
+                return true;
 
             int have = _storage.CountItem(itemType);
             if (have >= needed)

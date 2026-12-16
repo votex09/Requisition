@@ -33,7 +33,9 @@ namespace TerraStorage.Content.UI.Elements
         Placables,
         BossSummoners,
         Materials,
-        Miscellaneous
+        Miscellaneous,
+        Fishing,   // contributed by FallenStar (Requisition Extras), gated by EnableFishingCategory
+        Pets       // contributed by FallenStar (Requisition Extras), gated by EnablePetsCategory
     }
 
     // A bar of 16 toggle buttons, one per <see cref="ItemCategory"/>. Left-click toggles
@@ -88,6 +90,9 @@ namespace TerraStorage.Content.UI.Elements
                 _activeCategoryTooltips.Add(tooltip);
             }
 
+            bool fishing = RequisitionClientConfig.Instance?.EnableFishingCategory == true;
+            bool pets = RequisitionClientConfig.Instance?.EnablePetsCategory == true;
+
             Add(ItemCategory.MeleeWeapons,    ItemID.GoldBroadsword,       "Melee Weapons");
             Add(ItemCategory.RangedWeapons,   ItemID.GoldBow,              "Ranged Weapons");
             Add(ItemCategory.MagicWeapons,    ItemID.WaterBolt,            "Magic Weapons");
@@ -110,8 +115,12 @@ namespace TerraStorage.Content.UI.Elements
             Add(ItemCategory.OtherWeapons,    ItemID.Flamethrower,         "Other Weapons");
             Add(ItemCategory.Ammo,            ItemID.MusketBall,           "Ammunition");
             Add(ItemCategory.Tools,           ItemID.GoldPickaxe,          "Tools (Pick/Axe/Hammer/Rod)");
+            if (fishing)
+                Add(ItemCategory.Fishing,     ItemID.ReinforcedFishingPole, "Fishing Gear");
             Add(ItemCategory.Armor,           ItemID.IronChainmail,        "Armor");
             Add(ItemCategory.Accessories,     ItemID.HermesBoots,          "Accessories");
+            if (pets)
+                Add(ItemCategory.Pets,        ItemID.CatMask,              "Pets & Light Pets");
             Add(ItemCategory.Vanity,          ItemID.FamiliarWig,          "Vanity Items");
             Add(ItemCategory.Potions,         ItemID.HealingPotion,        "Potions & Consumables");
             Add(ItemCategory.Placables,       ItemID.Wood,                 "Placeable Items");
@@ -258,12 +267,19 @@ namespace TerraStorage.Content.UI.Elements
         private static ItemCategory ClassifyItemInstance(Item item)
         {
             ResolveThoriumDamageClasses();
+            bool fishing = RequisitionClientConfig.Instance?.EnableFishingCategory == true;
+            bool pets = RequisitionClientConfig.Instance?.EnablePetsCategory == true;
 
             // Boss summoners are checked before consumables/potions to avoid misclassification.
             // SortingPriorityBossSpawns is NOT used directly — vanilla puts Life/Mana Crystals
             // in that set even though they don't spawn bosses.
             if (IsBossSummonItem(item))
                 return ItemCategory.BossSummoners;
+
+            // Fishing gear (rods, bait, angler set, tackle) - before Ammo/Tools so rods and
+            // bait land here rather than under Tools/Ammo. Contributed by FallenStar.
+            if (fishing && IsFishingItem(item))
+                return ItemCategory.Fishing;
 
             // Ammo (includes bait — ammo for fishing poles)
             if (item.ammo > 0 || item.bait > 0)
@@ -299,6 +315,10 @@ namespace TerraStorage.Content.UI.Elements
                 return ItemCategory.OtherWeapons;
             }
 
+            // Pets, light pets and mounts - before Armor/Accessories. Contributed by FallenStar.
+            if (pets && IsPetItem(item))
+                return ItemCategory.Pets;
+
             // Armor
             if (item.headSlot >= 0 || item.bodySlot >= 0 || item.legSlot >= 0)
             {
@@ -333,6 +353,29 @@ namespace TerraStorage.Content.UI.Elements
 
             return ItemCategory.Miscellaneous;
         }
+
+        // Vanilla fishing accessories/armor. The addon also scanned modded accessories by
+        // tooltip and recipe inheritance; that heuristic is deferred (not ported).
+        private static readonly HashSet<int> _fishingAccessories = new()
+        {
+            ItemID.FishingBobber, ItemID.AnglerEarring, ItemID.HighTestFishingLine,
+            ItemID.TackleBox, ItemID.AnglerTackleBag, ItemID.LavaproofTackleBag,
+            ItemID.LavaFishingHook, ItemID.FloatingTube,
+            ItemID.AnglerHat, ItemID.AnglerVest, ItemID.AnglerPants,
+        };
+
+        private static bool IsFishingItem(Item item)
+            => item.fishingPole > 0 || item.bait > 0 || _fishingAccessories.Contains(item.type);
+
+        // Mounts, vanity pets and light pets - guarded so summoner weapons never match.
+        private static bool IsPetItem(Item item)
+            => item.damage <= 0
+               && item.DamageType == DamageClass.Default
+               && item.ammo == ItemID.None
+               && (item.mountType != -1
+                   || (item.buffType > 0
+                       && item.buffType < Main.vanityPet.Length
+                       && (Main.vanityPet[item.buffType] || Main.lightPet[item.buffType])));
 
         private static bool IsBossSummonItem(Item item)
         {
@@ -374,7 +417,15 @@ namespace TerraStorage.Content.UI.Elements
             float btnSize = dims.Height;
             int columns = Math.Max(1, (int)(dims.Width / btnSize));
 
-            for (int i = 0; i < CategoryCount; i++)
+            // The three parallel lists are always built in lockstep and _enabled is sized to their
+            // count in the constructor, so these are equal by construction. Bound the draw by the
+            // shortest anyway: an IndexOutOfRange here is silently caught by tML mid-draw and takes
+            // the cursor and every UI layer below it with it (the exact failure the original addon
+            // hit via its IL detour). Drawing a few fewer buttons beats nuking the whole interface.
+            int count = Math.Min(CategoryCount, _enabled.Length);
+            count = Math.Min(count, Math.Min(_activeCategoryIcons.Count, _activeCategoryTooltips.Count));
+
+            for (int i = 0; i < count; i++)
             {
                 int col = i % columns;
                 int row = i / columns;

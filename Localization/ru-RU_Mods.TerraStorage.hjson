@@ -112,6 +112,41 @@ Configs: {
 			// Label: Easier Remote Terminal
 			// Tooltip: Removes Post-Moonlord item requirements from the Remote Terminal.
 		}
+
+		Headers: {
+			// Utilities: Utilities
+			// ResearchDuplication: Research Duplication
+		}
+
+		EnableSellDuplicatesTab: {
+			// Label: Sell Duplicates Tab
+			// Tooltip: Adds the Utilities tab to the Terminal that sells spare copies of unstackable gear held in your storage network. Favourited and unique (per-instance) items are never sold
+		}
+
+		SellValuePercent: {
+			// Label: Sell Value (%)
+			// Tooltip: Share of an item's sell value paid when selling duplicates. Worthless items sell for nothing; at 100% you get full value
+		}
+
+		EnableSmartOverflow: {
+			// Label: Smart Overflow
+			// Tooltip: When your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal. Single-player only
+		}
+
+		EnableNetworkKeyUnlock: {
+			// Label: Unlock Chests From Storage
+			// Tooltip: Open a locked chest with a key held in your storage network, as long as you carry a bound Remote Terminal. Single-player only
+		}
+
+		EnableResearchDuplication: {
+			// Label: Research Duplication
+			// Tooltip: Adds a Research tab to the Terminal in Journey Mode, listing your researched items and spawning unlimited copies of them. Needs a Journey Mode world and single-player. Off by default
+		}
+
+		EnableResearchCrafting: {
+			// Label: Research as Free Ingredients
+			// Tooltip: In the Crafting tab, Journey Mode researched items count as unlimited ingredients, so recipes needing them craft without physical stock. Needs Research Duplication, Journey Mode and single-player. Off by default
+		}
 	}
 
 	RequisitionClientConfig: {
@@ -142,6 +177,7 @@ Configs: {
 			// Appearance: Appearance
 			// CraftingTree: Crafting Tree
 			// General: General
+			// Utilities: Utilities
 		}
 
 		PanelUnderlayOpacity: {
@@ -162,6 +198,31 @@ Configs: {
 		GridScrollRows: {
 			// Tooltip: How many rows one mouse wheel notch scrolls in the item, recipe, NPC and disk panes (1-255)
 			// Label: Grid Scroll Rows
+		}
+
+		EnableRemoteTooltips: {
+			// Label: Remote Terminal Tooltip
+			// Tooltip: Hovering a bound Remote Terminal shows its Terminal coordinates and the network's used / total capacity
+		}
+
+		EnableChestUnlockMessages: {
+			// Label: Chest Unlock Message
+			// Tooltip: Show a chat message when a chest is unlocked with a key from storage
+		}
+
+		EnableStationAutoPopulate: {
+			// Label: Fill Crafting Core Stations
+			// Tooltip: Adds a button to the Crafting Core that fills its empty station slots with station items from the network of a bound Remote Terminal you carry. Single-player only. Experimental, off by default
+		}
+
+		EnableFishingCategory: {
+			// Label: Fishing Filter Category
+			// Tooltip: Add a Fishing category to the storage filter bar (rods, bait, angler gear). Requires a reload to change
+		}
+
+		EnablePetsCategory: {
+			// Label: Pets Filter Category
+			// Tooltip: Add a Pets category to the storage filter bar (mounts, vanity and light pets). Requires a reload to change
 		}
 	}
 }
@@ -203,6 +264,17 @@ UI: {
 	CraftingCore: {
 		Title: Ядро крафта — Модули станций
 		HelpText: Вставьте предметы станций (верстаки, наковальни и т.д.)
+		FillStations: Заполнить станции из хранилища
+		FillStationsDone: Добавлено станций крафта из хранилища: {0}
+		FillStationsNone: В сети хранения не найдено недостающих станций крафта
+	}
+
+	Research: {
+		// SearchHint: Search researched items
+		// Count: "{0} item(s) - researched: click to spawn; greyed: click to research from storage"
+		// Progress: Research progress: {0} / {1}
+		// NotEnough: Not enough {0} in storage to finish researching it
+		// Researched: Researched {0}
 	}
 
 	DriveBay: {
