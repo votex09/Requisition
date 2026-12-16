@@ -1,130 +1,108 @@
-Adds a networked bulk storage system to Terraria. Store thousands of item stacks across tiered Storage Disks, access and craft from them through a Terminal, and take your collection between worlds.
+Adds a networked bulk storage system to Terraria. Store thousands of item stacks across tiered Storage Disks, access and craft from them through a Terminal, and carry disks between worlds.
 
-[b]This mod is in beta — bugs are expected. Please report anything you find![/b]
+[b]Beta — bugs are expected. Please report them![/b]
 [hr][/hr]
 
 [h2]Terminal[/h2]
-The access point for the network. Browse, deposit, withdraw, and craft from a searchable item grid. Draggable and resizable.
+The network access point: browse, deposit, withdraw, and craft from a searchable item grid. Draggable and resizable.
 
-[b]Filtering & Sorting[/b]
-18 category filters by default (20 with ThoriumMod loaded): left-click isolates a category, right-click toggles it. 8 sort modes with ascending/descending toggle. Favorited items always sort to the top and persist per character.
-
-[b]Search Prefixes[/b]
+[b]Filters, Sorting & Search[/b]
 [list]
-[*] Type normally to search by name
-[*] [b]#[/b] — search by tooltip/property (e.g. [b]#bait[/b], [b]#accessory[/b])
-[*] [b]@[/b] — search by mod (e.g. [b]@calamity[/b])
+[*] 18 category filters (20 with ThoriumMod): left-click isolates, right-click toggles. 8 sort modes.
+[*] Favorited items sort to the top and persist per character.
+[*] Search by name, [b]#[/b] for tooltip/property, or [b]@[/b] for mod.
+[*] [b]Mod Selector[/b] beside the search bar filters Storage and Crafting by installed mod or vanilla.
+[*] Hovering an item after opening a Terminal shows its storage count.
 [/list]
-
-[b]Mod Selector[/b]
-Click the mod button beside the search bar for a scrollable list of installed mods plus vanilla Terraria. Choosing a mod filters both the Storage grid and Crafting recipes at once, without typing an [b]@[/b] prefix.
-
-[b]Storage Count Tooltips[/b]
-After opening a Terminal, hovering any item anywhere shows how many are in storage.
 
 [b]Crafting Tab[/b]
 [list]
-[*] Multi-step crafting — missing intermediate ingredients are crafted automatically
-[*] Toggle to show uncraftable recipes
-[*] Recursive crafting — highlights recipes whose ingredients can also be crafted; right-click drag the checkbox to set recursion depth
-[*] Right-click an ingredient to navigate to its recipe, with full back-navigation history
-[*] Cycle between multiple crafting paths for the same item
-[*] [b]Lock Recipe[/b] — pins crafting to the selected recipe variant instead of auto-picking one
-[*] [b]Clean Craft[/b] and [b]Craft to Inventory[/b] — optionally skip prefix rolling/mod craft hooks, or send crafted items straight to your inventory
+[*] Multi-step crafting: missing intermediates are crafted automatically.
+[*] Toggle uncraftable recipes, recursive crafting (right-click drag sets depth), and multiple paths per item.
+[*] Right-click an ingredient to jump to its recipe, with back-navigation.
+[*] [b]Lock Recipe[/b] pins a variant; [b]Clean Craft[/b] skips prefix rolls/mod hooks; [b]Craft to Inventory[/b] sends results to your inventory.
 [/list]
 
 [h2]Utilities & Extras[/h2]
-Features contributed by [b]FallenStar[/b], adapted from the standalone [b]Requisition Extras[/b] addon (github.com/FallenStar08), plus Journey Mode research integration. Each can be turned off in the mod config (Mods → Requisition → Config):
+Adapted from the standalone [b]Requisition Extras[/b] addon by [b]FallenStar[/b] (github.com/FallenStar08), plus Journey Mode research. Toggle each in Mods → Requisition → Config:
 [list]
-[*] [b]Sell Duplicates[/b] — a Utilities tab in the Terminal that sells spare copies of unstackable gear from your network. Favorited items and unique per-instance items are never sold. A [b]Sell Value (%)[/b] setting controls payout (default 20%; 50% matches selling to an NPC). In multiplayer the server performs the sale and pays the coins.
-[*] [b]Smart Overflow[/b] — when your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal
-[*] [b]Live Remote Terminal Tooltip[/b] — hovering a bound Remote Terminal shows its Terminal coordinates and the network's live used/total capacity
-[*] [b]Unlock Chests From Storage[/b] — open a locked chest using a key held in your network while carrying a bound Remote Terminal (optional chat message)
-[*] [b]Fishing & Pets Filters[/b] — optional extra category filter buttons in the storage and crafting views
-[*] [b]Fill Stations from Storage[/b] — optional button on the Crafting Core that pulls the crafting stations your recipes still need out of your storage network (off by default)
-[*] [b]Research Tab[/b] (Journey Mode, off by default) — lists everything you have researched and spawns unlimited copies; greyed items can be finished off by feeding copies from your storage network
-[*] [b]Research as Free Ingredients[/b] (Journey Mode, off by default) — in the Crafting tab, researched items count as unlimited ingredients, so recipes needing them craft without physical stock
+[*] [b]Sell Duplicates[/b] — Utilities tab sells spare unstackable gear; favorited and unique per-instance items are never sold. [b]Sell Value (%)[/b] sets payout (default 20%; 50% matches NPCs). Server-authoritative in MP.
+[*] [b]Smart Overflow[/b] — with a full inventory, picked-up items go to your network while carrying a bound Remote Terminal.
+[*] [b]Live Remote Terminal Tooltip[/b] — shows a bound Terminal's coordinates and network capacity.
+[*] [b]Unlock Chests From Storage[/b] — unlock a locked chest using a key in your network while carrying a bound Remote Terminal; optional chat message.
+[*] [b]Fishing & Pets Filters[/b] — optional extra filter buttons.
+[*] [b]Fill Stations from Storage[/b] — optional Crafting Core button pulls missing stations from storage (off by default).
+[*] [b]Research Tab[/b] (Journey Mode, off by default) — lists researched items; click to spawn copies, or click greyed items to finish research from storage.
+[*] [b]Research as Free Ingredients[/b] (Journey Mode, off by default) — researched items count as unlimited crafting ingredients, including disk upgrades.
 [/list]
 
 [h2]Crafting Core[/h2]
-Place on your network to enable Terminal crafting. Load it with crafting station items — including from other mods — to make them available. Demon and Crimson Altars are provided by default.
+Place on your network to enable Terminal crafting. Insert crafting station items — including modded ones — to make them available. Demon and Crimson Altars are provided by default.
 
-[h2]Drive Bay[/h2]
-Holds up to 40 Storage Disks. Multiple Drive Bays link into a single network.
+[h2]Drive Bay & Storage Disks[/h2]
+A Drive Bay holds up to 40 disks; multiple bays join one network. Six disk tiers upgrade in sequence from the Terminal's Disks tab; only the Basic Disk is craftable. Upgrades preserve identity and all stored items. Tier 1 upgrades accept Demonite or Crimtane Bars interchangeably, and Gold or Platinum Bars interchangeably.
 
-[h2]Storage Disks[/h2]
-Six tiers, each upgradable from the previous in the Terminal (Disks Tab). Only the Basic Disk is craftable. Upgrades preserve the disk’s identity and all stored items — nothing is ever lost. Tier 1 upgrades accept Demonite or Crimtane Bars interchangeably, as well as Gold or Platinum Bars interchangeably.
-
-[h2]Disk Archiving[/h2]
-Middle-click a disk to archive it — all stored items are embedded into the disk item itself, removing them from world storage. Carry it to another world and middle-click to unarchive.
-
-[h2]Disk Backups[/h2]
-Up to 3 rolling backups are kept per world, updated continuously. Restore from the [b]Client Config[/b] page, or use the [b]tsrestore[/b] console command on dedicated servers ([b]tsrestore list[/b] / [b]tsrestore [0|1|2][/b]).
-
-[h2]Disk Recovery[/h2]
-Opened from the Drive Bay UI. Shows all known disk records including orphaned disks whose physical item was lost. Place a blank replacement disk of matching tier and click Restore to recover its contents.
+[h2]Disk Archiving, Backups & Recovery[/h2]
+[list]
+[*] Middle-click a disk to archive its items into the disk item for transport to another world; middle-click again to unarchive.
+[*] Up to 3 rolling backups per world. Restore from [b]Client Config[/b] or [b]tsrestore[/b] on dedicated servers ([b]tsrestore list[/b] / [b]tsrestore [0|1|2][/b]).
+[*] Drive Bay recovery lists all disk records including orphaned disks; place a blank matching-tier disk and click Restore.
+[/list]
 
 [h2]Favorited Recipes Panel[/h2]
-A floating panel tracking your favorited recipes. Shows each output item and every ingredient with a live have/need count drawn from storage and inventory. Collapsible and pinnable.
+Floating collapsible/pinnable panel with live have/need counts from storage and inventory.
 
 [h2]Crafting Tree[/h2]
-A visual graph explorer for item relationships. Hover any item and press a configurable hotkey to open.
+Visual graph explorer for item relationships; press the configurable hotkey over an item to open.
 [list]
-[*] [b]Bidirectional[/b] — right side shows what an item crafts into; left side shows its ingredients. Right-click nodes to expand or collapse.
-[*] [b]Info Panel[/b] — left-click a node to see NPC drop sources (with drop chance and stack range), shop availability, and Shimmer transmutations.
-[*] [b]Terminal integration[/b] — middle-click any node to jump to that recipe in the crafting tab.
-[*] [b]Minimap[/b] — corner overview of the full graph; click and drag to navigate.
-[*] Mouse-wheel zoom follows the cursor, and panning has generous overscroll so edge nodes can be moved clear of the info panel.
-[*] Animated transitions, category-colored nodes. Draggable, resizable, minimizable.
+[*] [b]Bidirectional[/b] — ingredients left, products right; right-click nodes to expand/collapse.
+[*] [b]Info Panel[/b] — left-click for NPC drops, shops, and Shimmer transmutations.
+[*] [b]Terminal integration[/b] — middle-click a node to open its recipe in the Crafting tab.
+[*] [b]Minimap[/b] — corner overview; mouse-wheel zoom follows cursor; panning has overscroll padding.
+[*] Animated transitions, category-colored nodes, draggable, resizable, minimizable.
 [/list]
 
 [h2]Encyclopedia[/h2]
-A searchable catalog of every item and NPC in the game (vanilla + mods). Press the hotkey (default: [b]Z[/b]) to open, or hover any item and press the hotkey to jump directly to its entry.
+Searchable catalog of every item and NPC (vanilla + mods). Press [b]Z[/b] (default) to open, or hover an item and press the hotkey to jump to its entry.
 [list]
-[*] Browse and filter the full item catalog with the same search prefixes as the Terminal; prefix [b]![/b] to switch to NPC browsing
-[*] Item detail panel shows: [b]Crafted From[/b] (all recipe variants), [b]Dropped By[/b] (with drop rate and stack range), [b]Sold By[/b] (with price), [b]Shimmers Into[/b], and [b]Used In[/b] (every recipe that needs it)
-[*] Click any item or NPC in the detail view to navigate to their entry; back-navigation history is preserved
-[*] Middle-click an item to send its recipe directly to the Terminal crafting tab
-[*] Right-click an item to open the Crafting Tree for it
+[*] Same search prefixes as the Terminal; prefix [b]![/b] switches to NPC browsing.
+[*] Details show Crafted From (all variants), Dropped By (rate/range), Sold By, Shimmers Into, and Used In.
+[*] Click to navigate with history; middle-click sends a recipe to the Terminal; right-click opens the Crafting Tree.
 [/list]
 
 [h2]Multiplayer[/h2]
-Fully multiplayer-compatible. Storage operations are server-authoritative: packets name the Terminal being used, the server re-checks reach, stations, conditions and materials, and clients receive sequence-checked disk deltas with automatic full-resync fallback. All Extras features work in multiplayer too: selling duplicates, Smart Overflow, unlocking chests from storage, Fill Stations, the Research tab and research-as-free-ingredients are validated and applied by the server (Journey Mode research progress is synced from each player to the server).
+Fully multiplayer-compatible and server-authoritative: packets name the Terminal used; the server re-checks reach, stations, conditions, and materials; clients receive sequence-checked disk deltas with full-resync fallback. All Extras features work in MP too, validated and applied by the server. Journey Mode research progress is synced from each player to the server.
 
 [h2]Mod Compatibility[/h2]
 [list]
-[*] Accepts any placeable item as a crafting station — no hardcoded list
-[*] Damage class filters catch modded subclasses (Calamity Rogue, True Melee, etc.)
-[*] Disk data is preserved through all storage, cloning, and network operations
-[*] Does not scan the world for tiles — all station availability is driven by items in the Crafting Core
-[*] [b]androLib (Vacuum Bags)[/b] support — optional "Deposit to Requisition" button on vacuum bag UIs when androLib is installed
+[*] Accepts any placeable item as a crafting station — no hardcoded list.
+[*] Does not scan the world for tiles; stations come from the Crafting Core.
+[*] Damage class filters catch modded subclasses (Calamity Rogue, True Melee, etc.).
+[*] Disk data is preserved through storage, cloning, and network operations.
+[*] [b]androLib (Vacuum Bags)[/b] support — optional "Deposit to Requisition" button on vacuum bag UIs.
 [/list]
+
 [hr][/hr]
 [h1]Blocks & Items[/h1]
 [list]
-[*] [b]Drive Bay[/b] — Placeable housing for up to 40 Storage Disks
-[*] [b]Terminal[/b] — UI access point for browsing, withdrawing, and crafting
-[*] [b]Remote Terminal[/b] — Binds to a Terminal; opens the full storage UI from anywhere
-[*] [b]Crafting Core[/b] — Holds station items; enables Terminal crafting
-[*] [b]Storage Disk T1–T6[/b] — Tiered storage media, upgradeable in sequence
+[*] [b]Drive Bay[/b] — houses up to 40 Storage Disks
+[*] [b]Terminal[/b] — UI access for browsing, withdrawing, and crafting
+[*] [b]Remote Terminal[/b] — binds to a Terminal; opens the full UI from anywhere
+[*] [b]Crafting Core[/b] — holds station items; enables Terminal crafting
+[*] [b]Storage Disk T1–T6[/b] — tiered storage media, upgradeable in sequence
 [/list]
 
 [hr][/hr]
 [h1]Art[/h1]
-I am not an artist — I have Aphantasia, so it’s difficult for me to put my mind on “paper”. If you’re interested in texturing the items/tiles in this mod, feel free to message me!
+I have Aphantasia, so art is difficult for me. If you'd like to texture items/tiles for this mod, message me!
 [hr][/hr]
 
 [h1]Credits[/h1]
-Developed by _/Stixx with assistance from [b]Claude[/b] (Anthropic).
-Claude assisted with architecture design, feature implementation, bug diagnosis, and code review throughout the project. I understand the hate around AI in general, but this simply would not exist without the insight into the very complex details and my limited knowledge of tModLoader API and C#/XNA in general. I write my own code and read every line generated, understanding rather than blindly accepting.
-Disk/DriveBay sprites provided by [url=https://steamcommunity.com/profiles/76561199052428514/]NonamewouldFit[/url]
-Special credit to Honk (FluffyDiscord) for various code improvements and maintenance.
-[b]FallenStar[/b] (github.com/FallenStar08) created the standalone [b]Requisition Extras[/b] addon that the Utilities & Extras features are adapted from: Smart Overflow, Sell Duplicates, Fishing and Pets filters, Live Remote Terminal tooltip, Unlock Chests From Storage, and Fill Stations from Storage. I requested permission to merge these features, but FallenStar did not respond (I hadn't seen them online in about a month). They are included here with credit, and I will remove them from the mod if FallenStar requests it.
+Developed by _/Stixx with assistance from [b]Claude[/b] (Anthropic). Claude assisted with architecture, implementation, bug diagnosis, and code review; I review and understand all generated code.
+Disk/Drive Bay sprites by [url=https://steamcommunity.com/profiles/76561199052428514/]NonamewouldFit[/url]. Special credit to Honk (FluffyDiscord) for code improvements and maintenance.
+[b]FallenStar[/b] (github.com/FallenStar08) created the standalone [b]Requisition Extras[/b] addon from which these Utilities & Extras features are adapted: Smart Overflow, Sell Duplicates, Fishing and Pets filters, Live Remote Terminal tooltip, Unlock Chests From Storage, and Fill Stations from Storage. I requested permission to merge them, but FallenStar did not respond (I hadn't seen them online in about a month). They are included with credit and will be removed if FallenStar requests it.
 
-[h1]Current Known Bugs[/h1]
-Known issues are tracked on [url=https://github.com/votex09/Requisition/issues]GitHub Issues[/url].
-
-[h1]Changes[/h1]
-View the change log and source code on [url=https://github.com/votex09/Requisition]GitHub[/url].
-Report bugs on [url=https://github.com/votex09/Requisition/issues]GitHub Issues[/url].
-Please respond on the [url=https://docs.google.com/forms/d/e/1FAIpQLSdJOfgR8zuIduP-bBiLykIMJDc4uW_QsDpNUhRbtH5PAlK1gA/viewform?usp=header]UI Review Poll[/url]
+[h1]Changes & Links[/h1]
+Source and changelog: [url=https://github.com/votex09/Requisition]GitHub[/url].
+Known issues and bug reports: [url=https://github.com/votex09/Requisition/issues]GitHub Issues[/url].
+UI feedback: [url=https://docs.google.com/forms/d/e/1FAIpQLSdJOfgR8zuIduP-bBiLykIMJDc4uW_QsDpNUhRbtH5PAlK1gA/viewform?usp=header]UI Review Poll[/url]
