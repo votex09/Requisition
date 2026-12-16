@@ -14,14 +14,16 @@ add-on. No prior design call existed, so these are mine - Ky should review befor
    a `ResearchDisk` inserted in a Drive Bay; Ky judged "adding a disk to enable Journey features" dumb,
    so the disk gate was dropped and the `ResearchDisk` item, its recipe, texture and l10n were deleted
    outright (Ky: "we have no use for a ResearchDisk").
-2. **Gated three ways** (`ResearchRule.TabVisible`): a server config flag `EnableResearchDuplication`
-   (**default OFF** - it duplicates items from nothing), a Journey Mode world, and **single-player only**
-   (MP duplication must be server-authorised, which it is not yet). Same SP-only stance as the other
-   Extras that move items.
+2. **Gated two ways** (`ResearchRule.TabVisible`): a server config flag `EnableResearchDuplication`
+   (**default OFF** - it duplicates items from nothing) and a Journey Mode world. Works in
+   single-player and multiplayer; in multiplayer the client syncs its completed research state to
+   the server, and the server validates and applies duplication, research-from-storage extraction
+   and research-as-free-ingredients crafting.
 3. **Research source = the vanilla Creative unlock tracker** (`player.creativeTracker.ItemSacrifices`),
    because this tML targets Terraria 1.4.4.9 where research *is* the Creative sacrifice system - there
    is no tML `PlayerResearch` type. `FillListOfItemsThatCanBeObtainedInfinitely` gives exactly the
-   fully-researched, duplicable set.
+   fully-researched, duplicable set. Vanilla keeps this tracker per-player; in multiplayer the client
+   reports the set to the server through `ResearchSync`.
 4. **No item, recipe or texture** (supersedes the original disk design): the feature is a Terminal tab,
    not an item, so there is nothing to craft or draw. The `ResearchDisk` item, its Lunar-station recipe
    and its placeholder sprite were all removed once the disk gate was dropped.
@@ -37,9 +39,10 @@ add-on. No prior design call existed, so these are mine - Ky should review befor
    researched items as unlimited ingredients, so a recipe needing a researched item crafts without
    physical stock. My implementation calls, for Ky to review:
    - A separate flag `EnableResearchCrafting` (default OFF), and it also requires
-     `EnableResearchDuplication`, Journey Mode and single-player (research state is local-only, so MP
-     would desync). Gated via the self-gating `RecipeResolver.ResearchedItemTypes` hook (null = no
-     change), installed in `RecipeCacheSystem.Load`.
+     `EnableResearchDuplication` and Journey Mode. Gated via the self-gating
+     `RecipeResolver.ResearchedItemTypes` hook (null = no change), installed in
+     `RecipeCacheSystem.Load`. On the server the craft/upgrade handlers temporarily install a
+     per-requester hook reading that sender's synced completed research set.
    - Feasibility: `GetAvailableItems` inflates researched types to a huge count so recipes read as
      craftable. Consumption: `WorldCraftingStorage.ExtractStacks` spawns the shortfall on demand.
    - **Duplication guard**: a synthesised unit is not the player's, so an aborted craft must not refund
@@ -60,13 +63,12 @@ list) lives only in the Terminal's Crafting tab. Three calls were needed to wire
    smart overflow (P2) and network-key unlock (P6), so no multi-network cache is introduced.
 2. **Button lives in the Crafting Core UI** (`CraftingCoreUIState`), below the station grid,
    because that is where the slots are. It is hidden unless the flag is on.
-3. **Default OFF**, unlike the other headline Extras (which default ON). This feature is new,
-   moves items from storage into the Core, and has not been verified in-game. Flip on after
-   Ky's in-game test.
+3. **Default OFF**, unlike the other headline Extras (which default ON). This feature is new and
+   moves items from storage into the Core. Flip on after Ky's in-game test.
 
-Scope kept narrow to bound the risk: single-player only; additive only (it never removes or
-prunes stations the player placed); each pull is `ExtractItem` → `InsertStation` with a
-put-back-to-storage on any failure, so no item can be lost. The selection logic is the tested
-`Common/StationAutoPopulateRule`.
+Scope kept additive only (it never removes or prunes stations the player placed); each pull is
+`ExtractItem` → `InsertStation` with a put-back-to-storage on any failure, so no item can be lost.
+The selection logic is the tested `Common/StationAutoPopulateRule`. In multiplayer the server
+resolves the network, checks Core proximity, performs the fill and syncs the Core and disk changes.
 
-**Needs Ky's in-game verification before the flag defaults ON** (same status as P1/P2/P6).
+**Needs Ky's in-game UI verification before the flag defaults ON.**
