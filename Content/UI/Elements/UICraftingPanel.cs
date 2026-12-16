@@ -1410,9 +1410,8 @@ namespace TerraStorage.Content.UI.Elements
                     NetworkHandler.SendCraftRequest(mod, _terminal.ID, _selectedRecipe.createItem.type,
                         _craftAmount * _selectedRecipe.createItem.stack, _cleanCraft, _craftToInventory,
                         _lockRecipe ? _selectedRecipe.RecipeIndex : -1);
-                    // No pickup sound here: the server has not answered yet, and playing the sound
-                    // of a successful craft on SEND told the player a refused craft had worked.
-                    Terraria.Audio.SoundEngine.PlaySound(Terraria.ID.SoundID.MenuTick);
+                    // No sound here: the server acknowledges an executed craft with CraftCompleted,
+                    // which plays the pickup sound; refusals report themselves.
                 }
                 return;
             }

@@ -124,6 +124,13 @@ namespace TerraStorage.Content.Tiles
                     SlotDisplayState[i] = 1;
                     continue;
                 }
+
+                // A disk tier upgrade is authoritative on the disk item (synced through the bay),
+                // while the client's DiskData entry only changes when a full sync arrives. Pull the
+                // tier across here so capacity/usage stays correct on every client after an upgrade.
+                if (sys != null && disk.DiskId != Guid.Empty)
+                    sys.UpgradeDisk(disk.DiskId, disk.Tier);
+
                 var data = sys?.GetDiskData(disk.DiskId);
                 if (data == null || data.MaxStacks == 0) { SlotDisplayState[i] = 2; continue; }
                 totalUsed += data.UsedStacks;

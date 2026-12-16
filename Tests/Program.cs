@@ -80,6 +80,7 @@ namespace TerraStorage.Tests
             VanillaMouseBlockingStaysInTheUIPhase();
             ModSelectorFiltersBothTabs();
             CraftingTreeViewportTests();
+            DeltaStackRuleTests();
             ScrollBoundsComeFromTheDrawGeometry();
             TrackingSnapshotIsScopedAndFailsSafe();
             StackIdentityTests();
@@ -2742,6 +2743,91 @@ namespace TerraStorage.Tests
                 ref clampPanX, ref clampPanY);
             IsTrue(Math.Abs(clampPanX - 400f) < 0.001f && Math.Abs(clampPanY - 400f) < 0.001f,
                 "TV-05 padding lets the viewport over-extend one content-width past the graph edge");
+        }
+
+        private static void DeltaStackRuleTests()
+        {
+            Section("Delta stack rule keeps exact totals and valid stack layout");
+
+            static int Sum(List<int> counts) { int s = 0; foreach (int c in counts) s += c; return s; }
+            static bool Valid(List<int> counts, int max) { foreach (int c in counts) if (c < 1 || c > max) return false; return true; }
+
+            var unchanged = new List<int> { 10, 12 };
+            DeltaStackRule.Apply(unchanged, 22, 999);
+            IsTrue(Sum(unchanged) == 22 && unchanged.Count == 2 && unchanged[0] == 10 && unchanged[1] == 12,
+                "DSR-01 unchanged total keeps the existing stack split");
+
+            var addToPartial = new List<int> { 500, 500 };
+            DeltaStackRule.Apply(addToPartial, 1200, 999);
+            IsTrue(Sum(addToPartial) == 1200 && addToPartial[0] == 700 && addToPartial[1] == 500,
+                "DSR-02 growth fills the first partial stack first");
+
+            var addNewStack = new List<int> { 999 };
+            DeltaStackRule.Apply(addNewStack, 1500, 999);
+            IsTrue(Sum(addNewStack) == 1500 && addNewStack.Count == 2 && addNewStack[0] == 999 && addNewStack[1] == 501,
+                "DSR-03 growth past maxStack splits into valid stacks");
+
+            var addFromEmpty = new List<int>();
+            DeltaStackRule.Apply(addFromEmpty, 1500, 999);
+            IsTrue(Sum(addFromEmpty) == 1500 && addFromEmpty.Count == 2 && addFromEmpty[0] == 999 && addFromEmpty[1] == 501,
+                "DSR-04 a new item splits at maxStack");
+
+            // The reported desync: stacks [500,500] shrunk to 1 left 500 behind because the old
+            // code only adjusted the first stack and removed it when it went negative.
+            var shrinkAcross = new List<int> { 500, 500 };
+            DeltaStackRule.Apply(shrinkAcross, 1, 999);
+            IsTrue(Sum(shrinkAcross) == 1 && shrinkAcross.Count == 1 && shrinkAcross[0] == 1,
+                "DSR-05 shrinking below the first stack still reaches the later stacks");
+
+            var shrinkMany = new List<int> { 999, 500 };
+            DeltaStackRule.Apply(shrinkMany, 499, 999);
+            IsTrue(Sum(shrinkMany) == 499 && shrinkMany.Count == 1 && shrinkMany[0] == 499,
+                "DSR-06 shrink drains from the front and removes emptied stacks");
+
+            var clear = new List<int> { 999, 500 };
+            DeltaStackRule.Apply(clear, 0, 999);
+            IsTrue(clear.Count == 0, "DSR-07 zero total removes every matching stack");
+
+            var oversized = new List<int> { 2500, 0, -3 };
+            DeltaStackRule.Apply(oversized, 2500, 999);
+            IsTrue(Sum(oversized) == 2500 && Valid(oversized, 999),
+                "DSR-08 an oversized or corrupt prior layout is normalized");
+
+            // Exhaustive small sweep: every start and target must leave an exact, valid layout.
+            int bad = 0;
+            for (int max = 1; max <= 7; max++)
+            {
+                for (int a = 0; a <= 10; a++)
+                {
+                    for (int b = 0; b <= 10; b++)
+                    {
+                        for (int target = 0; target <= 25; target++)
+                        {
+                            var counts = new List<int>();
+                            if (a > 0) counts.Add(Math.Min(a, 10));
+                            if (b > 0) counts.Add(Math.Min(b, 10));
+                            DeltaStackRule.Apply(counts, target, max);
+                            if (Sum(counts) != target || !Valid(counts, max)) bad++;
+                        }
+                    }
+                }
+            }
+            Eq(bad, 0, "DSR-09 sweep: every target yields exact total and every stack is 1..maxStack");
+
+            string repoRoot = FindRepoRoot();
+            IsTrue(repoRoot != null, "DSR-10 repo root located");
+            if (repoRoot == null) return;
+
+            string network = ReadModSource(repoRoot, "Systems/NetworkHandler.cs");
+            string broadcast = ExtractMethodBody(network, "public static void BroadcastDiskDeltas");
+            IsTrue(broadcast.Contains("MaxDeltaPayloadBytes") && broadcast.Contains("SendDiskPacket"),
+                "DSR-11 oversized deltas fall back to the chunked full-disk packet");
+            string apply = ExtractMethodBody(network, "private static void ApplyDeltaToDisk");
+            IsTrue(apply.Contains("DeltaStackRule.Apply") && apply.Contains("IncludesUniqueItems"),
+                "DSR-12 delta application uses the exact stack rule and only replaces unique items when sent");
+            string deliver = ExtractMethodBody(network, "private static void HandleWithdrawItemResult");
+            IsTrue(deliver.Contains("DeliverItemToLocalPlayer"),
+                "DSR-13 withdrawals use the lossless delivery path");
         }
 
         private static void ModSelectorFiltersBothTabs()

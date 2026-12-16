@@ -18,6 +18,10 @@ Extras features contributed by **FallenStar** (github.com/FallenStar08), merged 
 - Defragment now merges duplicate stacks inside the same disk as well as moving stacks between disks
 - **Tier 1 disk upgrades accept any bar pairing** — Demonite or Crimtane can be used interchangeably, as can Gold or Platinum, in any combination
 - **Crafting Tree zoom now follows the cursor** instead of anchoring at the top-left, and panning has overscroll padding so edge nodes can be moved clear of the info panel
+- **Multiplayer: storage updates now reliably reach every client.** Delta sync only sends the unique-item list when it actually changed, falls back to a chunked full-disk sync when a delta would exceed the packet limit, and applies pooled stack changes exactly instead of drifting when an item spans multiple stacks
+- **Multiplayer: withdrawing or crafting into a full cursor/inventory no longer destroys items.** Returned items are delivered without overwriting an unrelated cursor stack, leftovers wait for room instead of being discarded, and crafted items keep their mod data
+- **Multiplayer: a completed craft now plays the pickup sound** and confirms success from the server instead of only ticking when the request is sent
+- **Multiplayer: disk tier upgrades update disk capacity on every client** instead of leaving other players' Terminal showing the old tier
 
 ## [0.5.21]
 

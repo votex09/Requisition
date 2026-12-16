@@ -172,6 +172,7 @@ namespace TerraStorage.Systems
             // Items that stand for themselves are tracked individually.
             var beforeCounts = new Dictionary<(int type, int prefix), int>();
             var afterCounts = new Dictionary<(int type, int prefix), int>();
+            var afterOrders = new Dictionary<(int type, int prefix), long>();
             var beforeUnique = new List<StoredItemStack>();
             var afterUnique = new List<StoredItemStack>();
 
@@ -188,6 +189,8 @@ namespace TerraStorage.Systems
                 var key = (s.ItemType, s.PrefixId);
                 afterCounts.TryGetValue(key, out int existing);
                 afterCounts[key] = existing + s.Stack;
+                if (!afterOrders.TryGetValue(key, out long order) || s.InsertionOrder > order)
+                    afterOrders[key] = s.InsertionOrder;
             }
 
             // Detect changes in stackable items
@@ -203,16 +206,54 @@ namespace TerraStorage.Systems
                     {
                         ItemType = key.type,
                         PrefixId = key.prefix,
-                        NewStack = aCount // 0 means item fully removed from disk
+                        NewStack = aCount, // 0 means item fully removed from disk
+                        LatestInsertionOrder = afterOrders.TryGetValue(key, out long order) ? order : 0
                     });
                 }
             }
 
-            // For unique (mod data) items: send the full after-state as part of the delta.
-            // This is simpler than diffing individual mod data blobs and covers all cases.
-            delta.UniqueItemsAfter = afterUnique;
+            // Unique items are replaced as a group only when the group actually changed. Sending
+            // the whole unique list on every pooled-item delta made each click proportional to the
+            // disk's entire unique inventory and could exceed tModLoader's packet limit, silently
+            // leaving every client stale until a full sync.
+            if (!UniqueListsEqual(beforeUnique, afterUnique))
+            {
+                delta.IncludesUniqueItems = true;
+                delta.UniqueItemsAfter = afterUnique;
+            }
 
             return delta;
+        }
+
+        private static bool UniqueListsEqual(List<StoredItemStack> before, List<StoredItemStack> after)
+        {
+            if (before.Count != after.Count)
+                return false;
+
+            for (int i = 0; i < before.Count; i++)
+                if (!UniqueStacksEqual(before[i], after[i]))
+                    return false;
+
+            return true;
+        }
+
+        private static bool UniqueStacksEqual(StoredItemStack a, StoredItemStack b)
+        {
+            if (a.ItemType != b.ItemType || a.PrefixId != b.PrefixId
+                || a.Stack != b.Stack || a.InsertionOrder != b.InsertionOrder)
+                return false;
+
+            if (a.FullItemTag != null || b.FullItemTag != null)
+            {
+                if (a.FullItemTag == null || b.FullItemTag == null)
+                    return false;
+                return DiskData.TagCompoundEquals(a.FullItemTag, b.FullItemTag);
+            }
+
+            if (a.ModData == null || b.ModData == null)
+                return a.ModData == null && b.ModData == null;
+
+            return DiskData.TagCompoundEquals(a.ModData, b.ModData);
         }
 
         // Get or create disk data for a given ID and tier.

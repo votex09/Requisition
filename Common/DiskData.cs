@@ -350,7 +350,7 @@ namespace TerraStorage.Common
             return BuildExtractedItem(match);
         }
 
-        private static bool TagCompoundEquals(TagCompound a, TagCompound b)
+        public static bool TagCompoundEquals(TagCompound a, TagCompound b)
         {
             if (a.Count != b.Count) return false;
             foreach (var kv in a)

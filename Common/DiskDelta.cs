@@ -16,8 +16,12 @@ namespace TerraStorage.Common
         public List<DeltaItemEntry> ChangedItems { get; set; } = new();
 
         // Complete list of unique (mod-data-bearing) items on this disk after the change.
-        // Sent in full because diffing mod data blobs is complex and these items are rare.
+        // Only meaningful when IncludesUniqueItems is true; ordinary pooled-item operations leave
+        // the client's unique stacks untouched instead of re-sending them on every delta.
         public List<StoredItemStack> UniqueItemsAfter { get; set; } = new();
+
+        // Whether UniqueItemsAfter is an authoritative replacement for the disk's unique stacks.
+        public bool IncludesUniqueItems { get; set; }
 
         public void WriteNet(BinaryWriter writer)
         {
@@ -28,7 +32,9 @@ namespace TerraStorage.Common
                 writer.Write(entry.ItemType);
                 writer.Write(entry.PrefixId);
                 writer.Write(entry.NewStack);
+                writer.Write(entry.LatestInsertionOrder);
             }
+            writer.Write(IncludesUniqueItems);
             writer.Write(UniqueItemsAfter.Count);
             foreach (var item in UniqueItemsAfter)
                 item.WriteNet(writer);
@@ -48,10 +54,12 @@ namespace TerraStorage.Common
                 {
                     ItemType = reader.ReadInt32(),
                     PrefixId = reader.ReadInt32(),
-                    NewStack = reader.ReadInt32()
+                    NewStack = reader.ReadInt32(),
+                    LatestInsertionOrder = reader.ReadInt64()
                 });
             }
 
+            delta.IncludesUniqueItems = reader.ReadBoolean();
             int uniqueCount = reader.ReadInt32();
             for (int i = 0; i < uniqueCount; i++)
                 delta.UniqueItemsAfter.Add(StoredItemStack.ReadNet(reader));
@@ -67,5 +75,7 @@ namespace TerraStorage.Common
         public int PrefixId { get; set; }
         //New total stack count on this disk. 0 = item no longer present.
         public int NewStack { get; set; }
+        //Newest insertion order among this item's stacks after the change (used when stock grew).
+        public long LatestInsertionOrder { get; set; }
     }
 }

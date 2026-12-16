@@ -40,6 +40,8 @@
     <Compile Include="..\Common\DiskAccess.cs" />
     <!-- Crafting Tree zoom-at-cursor and bounded-pan viewport math. -->
     <Compile Include="..\Common\CraftingTreeViewport.cs" />
+    <!-- Exact client-side pooled-stack totals when applying a server disk delta. -->
+    <Compile Include="..\Common\DeltaStackRule.cs" />
     <!-- Deposit arithmetic: the pair of numbers a partial deposit has to keep straight. -->
     <Compile Include="..\Common\DepositOutcome.cs" />
     <!-- Which duplicate copies a sell keeps vs sells, and what each sold copy pays: the sell rules

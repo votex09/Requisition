@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Terraria;
+using Terraria.Audio;
 using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -63,6 +64,10 @@ namespace TerraStorage.Systems
 
         //Server → client: full Crafting Core slot contents, sent to correct a refused station insert.
         SyncCraftingCore,
+
+        //Server → requester: a craft actually executed, so the client can give success feedback
+        //(the request being sent only proves the packet left, not that the craft happened).
+        CraftCompleted,
     }
 
     // Sends and receives all Requisition network packets.
@@ -159,6 +164,9 @@ namespace TerraStorage.Systems
                     break;
                 case PacketType.SyncCraftingCore:
                     HandleSyncCraftingCore(reader);
+                    break;
+                case PacketType.CraftCompleted:
+                    HandleCraftCompleted(reader);
                     break;
             }
         }
@@ -608,11 +616,6 @@ namespace TerraStorage.Systems
             DBG($"HandleWithdrawItemByFullItemTag: from={whoAmI} terminal={terminalEntityId} disks=[{string.Join(", ", diskIds.Select(g => g.ToString()[..8]))}]");
             StorageWorldSystem.Instance.BeginModificationTracking(diskIds);
             var extracted = StorageWorldSystem.Instance.ExtractItemWithFullItemTag(diskIds, fullItemTag);
-
-            var withdrawFailure = extracted.IsAir
-                ? StorageOperationFailure.NothingWithdrawn
-                : StorageOperationFailure.None;
-            EndTrackingAndRespond(mod, whoAmI, withdrawFailure, diskIds);
             DBG($"  ExtractItemWithFullItemTag result: type={extracted.type} stack={extracted.stack} isAir={extracted.IsAir}");
 
             var resultPacket = mod.GetPacket();
@@ -620,6 +623,11 @@ namespace TerraStorage.Systems
             ItemIO.Send(extracted, resultPacket, true);
             resultPacket.Write(shift);
             resultPacket.Send(whoAmI);
+
+            var withdrawFailure = extracted.IsAir
+                ? StorageOperationFailure.NothingWithdrawn
+                : StorageOperationFailure.None;
+            EndTrackingAndRespond(mod, whoAmI, withdrawFailure, diskIds);
         }
 
         private static void HandleWithdrawItemByModData(Mod mod, BinaryReader reader, int whoAmI)
@@ -759,8 +767,7 @@ namespace TerraStorage.Systems
 
         // Server → client: return an item to the player's inventory with full fidelity (mod data
         // preserved). Used when a deposit is rejected or only partially accepted. Reuses the
-        // WithdrawItemResult route (shift=true) so modded items keep their data, unlike
-        // SendGiveItemToClient which only carries type/stack/prefix.
+        // WithdrawItemResult route (shift=true) so modded items keep their data.
         private static void SendReturnItemToClient(Mod mod, int toClient, Item item,
             bool routeToInventory = true)
         {
@@ -815,32 +822,112 @@ namespace TerraStorage.Systems
 
             if (item.IsAir) return;
 
+            DeliverItemToLocalPlayer(item, preferInventory: shift);
+        }
+
+        // Puts an item the server handed back into the player's inventory or cursor without ever
+        // overwriting an unrelated cursor stack or discarding a leftover. Anything that still does
+        // not fit waits in a client-side queue and is retried as room appears, so a withdrawal
+        // result arriving while the cursor/inventory is occupied can no longer destroy the item.
+        private static void DeliverItemToLocalPlayer(Item item, bool preferInventory)
+        {
+            if (item == null || item.IsAir)
+                return;
+
             var player = Main.LocalPlayer;
 
-            if (shift)
+            if (preferInventory)
             {
                 item = player.GetItem(player.whoAmI, item, GetItemSettings.InventoryEntityToPlayerInventorySettings);
                 if (!item.IsAir)
-                    Main.mouseItem = item; // inventory full fallback: put on cursor
+                    GiveLeftoverToCursorOrQueue(item);
+                return;
             }
-            else if (Main.mouseItem.IsAir)
+
+            if (Main.mouseItem == null || Main.mouseItem.IsAir)
             {
                 Main.mouseItem = item;
+                return;
             }
-            else if (Main.mouseItem.type == item.type && Main.mouseItem.prefix == item.prefix
+
+            if (Main.mouseItem.type == item.type && Main.mouseItem.prefix == item.prefix
                 && Main.mouseItem.stack < Main.mouseItem.maxStack)
             {
                 int canMerge = Math.Min(item.stack, Main.mouseItem.maxStack - Main.mouseItem.stack);
                 Main.mouseItem.stack += canMerge;
                 item.stack -= canMerge;
-                if (item.stack > 0)
-                    player.GetItem(player.whoAmI, item, GetItemSettings.InventoryEntityToPlayerInventorySettings);
+                if (item.stack <= 0)
+                    return;
             }
-            else
+
+            var leftover = player.GetItem(player.whoAmI, item, GetItemSettings.InventoryEntityToPlayerInventorySettings);
+            if (leftover != null && !leftover.IsAir)
+                QueueUnplacedClientItem(leftover);
+        }
+
+        private static void GiveLeftoverToCursorOrQueue(Item item)
+        {
+            if (item == null || item.IsAir)
+                return;
+
+            if (Main.mouseItem == null || Main.mouseItem.IsAir)
             {
-                // Cursor has a different item; try inventory
-                player.GetItem(player.whoAmI, item, GetItemSettings.InventoryEntityToPlayerInventorySettings);
+                Main.mouseItem = item;
+                return;
             }
+
+            if (Main.mouseItem.type == item.type && Main.mouseItem.prefix == item.prefix
+                && Main.mouseItem.stack < Main.mouseItem.maxStack)
+            {
+                int canMerge = Math.Min(item.stack, Main.mouseItem.maxStack - Main.mouseItem.stack);
+                Main.mouseItem.stack += canMerge;
+                item.stack -= canMerge;
+                if (item.stack <= 0)
+                    return;
+            }
+
+            QueueUnplacedClientItem(item);
+        }
+
+        private static readonly List<Item> PendingClientItems = new();
+
+        private static void QueueUnplacedClientItem(Item item)
+        {
+            if (item != null && !item.IsAir)
+                PendingClientItems.Add(item);
+        }
+
+        internal static void DeliverPendingClientItems()
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient || Main.gameMenu || PendingClientItems.Count == 0)
+                return;
+
+            var player = Main.LocalPlayer;
+            if (player == null)
+                return;
+
+            for (int i = PendingClientItems.Count - 1; i >= 0; i--)
+            {
+                var item = PendingClientItems[i];
+                if (item == null || item.IsAir)
+                {
+                    PendingClientItems.RemoveAt(i);
+                    continue;
+                }
+
+                var leftover = player.GetItem(player.whoAmI, item,
+                    GetItemSettings.InventoryEntityToPlayerInventorySettings);
+                if (leftover == null || leftover.IsAir)
+                    PendingClientItems.RemoveAt(i);
+                else
+                    PendingClientItems[i] = leftover;
+            }
+        }
+
+        internal static void ClearPendingClientItems()
+        {
+            if (PendingClientItems.Count > 0)
+                PendingClientItems.Clear();
         }
 
         // ─── Crafting ───────────────────────────────────────────────────
@@ -935,9 +1022,28 @@ namespace TerraStorage.Systems
                         SendGiveItemToClient(mod, whoAmI, result);
                     }
                 }
+
+                SendCraftCompleted(mod, whoAmI);
             }
 
             EndTrackingAndRespond(mod, whoAmI, craftFailure, diskIds);
+        }
+
+        private static void SendCraftCompleted(Mod mod, int toClient)
+        {
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.CraftCompleted);
+            packet.Send(toClient);
+        }
+
+        private static void HandleCraftCompleted(BinaryReader reader)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            // Only the server's acknowledgement of an executed craft plays the pickup sound; the
+            // request leaving the client is not evidence that the craft happened.
+            SoundEngine.PlaySound(SoundID.Grab);
         }
 
         // ─── DiskData Sync ──────────────────────────────────────────────
@@ -1129,6 +1235,12 @@ namespace TerraStorage.Systems
                 }
 
                 var sys = StorageWorldSystem.Instance;
+                if (seqNum < sys.GetDiskSeqNum(diskId))
+                {
+                    _chunkBuffers.Remove(diskId);
+                    return;
+                }
+
                 sys.ApplyDiskDataFromNetwork(diskData);
                 sys.SetDiskSeqNum(diskId, seqNum);
 
@@ -1204,6 +1316,10 @@ namespace TerraStorage.Systems
                     if (data == null)
                         break;
 
+                    // A full snapshot older than what this client already applied must not rewind it.
+                    if (seqNum < sys.GetDiskSeqNum(data.DiskId))
+                        continue;
+
                     sys.ApplyDiskDataFromNetwork(data);
                     sys.SetDiskSeqNum(data.DiskId, seqNum);
                 }
@@ -1240,6 +1356,8 @@ namespace TerraStorage.Systems
                 {
                     sbe.DiskSlots[i] = ItemIO.Receive(reader, true);
                 }
+
+                sbe.RefreshVisualState(StorageNetwork.HasTerminalNearby(sbe.Position));
             }
         }
 
@@ -1565,9 +1683,9 @@ namespace TerraStorage.Systems
         {
             var packet = mod.GetPacket();
             packet.Write((byte)PacketType.GiveItemToClient);
-            packet.Write(item.type);
-            packet.Write(item.stack);
-            packet.Write((byte)item.prefix);
+            // Full ItemIO send: type/stack/prefix alone stripped mod item data and GlobalItem state
+            // from crafted results handed straight to the player's inventory.
+            ItemIO.Send(item, packet, true);
             packet.Send(toClient);
         }
 
@@ -1577,17 +1695,11 @@ namespace TerraStorage.Systems
             if (Main.netMode != NetmodeID.MultiplayerClient)
                 return;
 
-            int type  = reader.ReadInt32();
-            int stack = reader.ReadInt32();
-            int prefix = reader.ReadByte();
+            var item = ItemIO.Receive(reader, true);
+            if (item.IsAir)
+                return;
 
-            var item = new Item();
-            item.SetDefaults(type);
-            item.stack = stack;
-            if (prefix > 0)
-                item.Prefix(prefix);
-
-            Main.LocalPlayer.GetItem(Main.myPlayer, item, GetItemSettings.GetItemInDropItemCheck);
+            DeliverItemToLocalPlayer(item, preferInventory: true);
         }
 
         // Returns true if the player's main inventory has at least one slot that can accept the item.
@@ -1830,6 +1942,12 @@ namespace TerraStorage.Systems
 
         // ─── Delta Sync (Predictive Mode) ──────────────────────────────
 
+        // A delta packet is bounded the same way every other packet is. A disk with a large unique
+        // inventory used to put its whole unique list in each delta, which could exceed
+        // tModLoader's 65,535-byte packet limit and leave the client stale with no packet at all.
+        // Oversized deltas fall back to the already-chunked full disk packet with the same seq.
+        private const int MaxDeltaPayloadBytes = 60000;
+
         // Broadcasts item-level deltas for modified disks to all clients.
         // Called instead of BroadcastDiskData when predictive sync is active. 
         public static void BroadcastDiskDeltas(Mod mod, Dictionary<Guid, DiskDelta> deltas)
@@ -1837,13 +1955,34 @@ namespace TerraStorage.Systems
             if (Main.netMode != NetmodeID.Server)
                 return;
 
+            var sys = StorageWorldSystem.Instance;
+
             foreach (var kvp in deltas)
             {
-                var packet = mod.GetPacket();
-                packet.Write((byte)PacketType.DeltaDiskData);
-                packet.Write(kvp.Key.ToByteArray()); // diskGuid
-                kvp.Value.WriteNet(packet);
-                packet.Send(); // broadcast to all clients
+                byte[] payload;
+                using (var ms = new MemoryStream())
+                using (var bw = new BinaryWriter(ms))
+                {
+                    kvp.Value.WriteNet(bw);
+                    bw.Flush();
+                    payload = ms.ToArray();
+                }
+
+                // Packet type (1) + disk GUID (16) + framing stays under the limit with room.
+                if (payload.Length + 21 <= MaxDeltaPayloadBytes)
+                {
+                    var packet = mod.GetPacket();
+                    packet.Write((byte)PacketType.DeltaDiskData);
+                    packet.Write(kvp.Key.ToByteArray()); // diskGuid
+                    packet.Write(payload);
+                    packet.Send(); // broadcast to all clients
+                    continue;
+                }
+
+                DBG($"BroadcastDiskDeltas: delta for disk {kvp.Key.ToString()[..8]} too large ({payload.Length} bytes), sending full disk seq={kvp.Value.SeqNum}");
+                var data = sys?.GetDiskData(kvp.Key);
+                if (data != null)
+                    SendDiskPacket(mod, data, kvp.Value.SeqNum);
             }
         }
 
@@ -1891,6 +2030,12 @@ namespace TerraStorage.Systems
 
             // Sequence gap check: if the delta's seq is not exactly lastSeen + 1, request full resync
             int lastSeen = sys.GetDiskSeqNum(diskId);
+            if (delta.SeqNum <= lastSeen)
+            {
+                // Duplicate or stale delta; applying it over newer state would rewind the client.
+                DBG($"HandleDeltaDiskData: ignored stale delta for disk {diskId.ToString()[..8]} seq={delta.SeqNum}, have {lastSeen}");
+                return;
+            }
             if (delta.SeqNum != lastSeen + 1)
             {
                 DBG($"HandleDeltaDiskData: seq gap for disk {diskId.ToString()[..8]}: expected {lastSeen + 1}, got {delta.SeqNum}. Requesting full sync.");
@@ -1907,7 +2052,19 @@ namespace TerraStorage.Systems
                 return;
             }
 
-            ApplyDeltaToDisk(diskData, delta);
+            try
+            {
+                ApplyDeltaToDisk(diskData, delta);
+            }
+            catch (Exception ex)
+            {
+                // A malformed/partially applicable delta is repaired from the server's full state
+                // rather than left as a silently stale mirror.
+                DBG($"HandleDeltaDiskData: apply EXCEPTION {ex.GetType().Name}: {ex.Message}; requesting full sync.");
+                SendRequestFullDiskSync(ModContent.GetInstance<Requisition>(), diskId);
+                return;
+            }
+
             sys.SetDiskSeqNum(diskId, delta.SeqNum);
             sys.BumpStorageVersion();
             RefreshAllDriveBays();
@@ -1925,49 +2082,65 @@ namespace TerraStorage.Systems
                     // Item fully removed — remove all matching stacks
                     disk.Items.RemoveAll(s =>
                         !s.IsUnique && s.ItemType == entry.ItemType && s.PrefixId == entry.PrefixId);
+                    continue;
                 }
-                else
-                {
-                    // Find existing stack and update, or add new one
-                    StoredItemStack existing = null;
-                    int currentTotal = 0;
-                    foreach (var s in disk.Items)
-                    {
-                        if (!s.IsUnique && s.ItemType == entry.ItemType && s.PrefixId == entry.PrefixId)
-                        {
-                            existing ??= s;
-                            currentTotal += s.Stack;
-                        }
-                    }
 
-                    if (existing != null)
+                var matching = new List<StoredItemStack>();
+                int currentTotal = 0;
+                foreach (var s in disk.Items)
+                {
+                    if (!s.IsUnique && s.ItemType == entry.ItemType && s.PrefixId == entry.PrefixId)
                     {
-                        // Adjust the first matching stack by the difference, keeping it simple.
-                        // The server's full state is authoritative; this is close enough for UI display.
-                        int diff = entry.NewStack - currentTotal;
-                        existing.Stack += diff;
-                        if (existing.Stack <= 0)
-                        {
-                            disk.Items.Remove(existing);
-                        }
+                        matching.Add(s);
+                        currentTotal += s.Stack;
                     }
-                    else
+                }
+
+                int maxStack = PlainItemCache.Get(entry.ItemType, entry.PrefixId).maxStack;
+                if (maxStack < 1) maxStack = 1;
+
+                var counts = new List<int>(matching.Count);
+                foreach (var stack in matching)
+                    counts.Add(stack.Stack);
+
+                DeltaStackRule.Apply(counts, entry.NewStack, maxStack);
+
+                StoredItemStack template = matching.Count > 0 ? matching[0] : null;
+                bool grew = entry.NewStack > currentTotal;
+
+                int shared = Math.Min(counts.Count, matching.Count);
+                for (int i = 0; i < shared; i++)
+                {
+                    matching[i].Stack = counts[i];
+                    if (i == 0 && grew && entry.LatestInsertionOrder > 0)
+                        matching[i].InsertionOrder = entry.LatestInsertionOrder;
+                }
+
+                for (int i = counts.Count; i < matching.Count; i++)
+                    disk.Items.Remove(matching[i]);
+
+                for (int i = matching.Count; i < counts.Count; i++)
+                {
+                    var added = new StoredItemStack
                     {
-                        // New item on this disk
-                        disk.Items.Add(new StoredItemStack
-                        {
-                            ItemType = entry.ItemType,
-                            PrefixId = entry.PrefixId,
-                            Stack = entry.NewStack,
-                            InsertionOrder = 0
-                        });
-                    }
+                        ItemType = entry.ItemType,
+                        PrefixId = entry.PrefixId,
+                        Stack = counts[i],
+                        InsertionOrder = (i == matching.Count && grew && entry.LatestInsertionOrder > 0)
+                            ? entry.LatestInsertionOrder
+                            : (template?.InsertionOrder ?? 0),
+                        ModData = template?.ModData,
+                        FullItemTag = template?.FullItemTag
+                    };
+                    disk.Items.Add(added);
                 }
             }
 
-            // Replace all items that stand for themselves with the authoritative after-state
-            disk.Items.RemoveAll(s => s.IsUnique);
-            disk.Items.AddRange(delta.UniqueItemsAfter);
+            if (delta.IncludesUniqueItems)
+            {
+                disk.Items.RemoveAll(s => s.IsUnique);
+                disk.Items.AddRange(delta.UniqueItemsAfter);
+            }
         }
 
         private static void HandleOperationResponse(BinaryReader reader)
@@ -2125,6 +2298,13 @@ namespace TerraStorage.Systems
                 // length says only that something was tried, never that anything moved.
                 int offered = held.stack;
                 int leftover = StorageWorldSystem.Instance.InsertItem(diskIds, held);
+
+                // The server's inventory copy has to reflect what was moved too; otherwise later
+                // server-side room checks and quick-stack reads still see the deposited items.
+                if (leftover <= 0)
+                    held.TurnToAir();
+                else
+                    held.stack = leftover;
 
                 var outcome = new DepositOutcome(offered, leftover);
                 if (outcome.AnyDeposited)
