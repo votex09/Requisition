@@ -2736,6 +2736,12 @@ namespace TerraStorage.Tests
                 ref clampPanX, ref clampPanY);
             IsTrue(Math.Abs(clampPanX - 150f) < 0.001f && Math.Abs(clampPanY - 100f) < 0.001f,
                 "TV-04 a graph smaller than the viewport is centered");
+
+            clampPanX = 1000f; clampPanY = 1000f;
+            CraftingTreeViewport.ClampPan(0, 0, 1000, 800, 400, 300, 1f, 400f,
+                ref clampPanX, ref clampPanY);
+            IsTrue(Math.Abs(clampPanX - 400f) < 0.001f && Math.Abs(clampPanY - 400f) < 0.001f,
+                "TV-05 padding lets the viewport over-extend one content-width past the graph edge");
         }
 
         private static void ModSelectorFiltersBothTabs()

@@ -73,7 +73,6 @@ namespace TerraStorage.Content.UI.CraftingTree
         private Vector2 _panStart;
         private Vector2 _panOffsetStart;
         private float _graphMinX, _graphMinY, _graphMaxX, _graphMaxY;
-        private const float PanMargin = 40f;
 
         // Minimap drag state
         private bool _minimapDragging;
@@ -484,10 +483,13 @@ namespace TerraStorage.Content.UI.CraftingTree
         {
             float contentW = _panelWidth - 24f;
             float contentH = _panelHeight - TitleBarHeight - 24f;
+            // Allow one full content-width past every graph edge so edge nodes can be pulled clear
+            // of overlays (notably the left info panel) instead of being pinned underneath them.
+            float overscrollGraph = contentW / _zoom;
             float panX = _panOffset.X;
             float panY = _panOffset.Y;
             CraftingTreeViewport.ClampPan(_graphMinX, _graphMinY, _graphMaxX, _graphMaxY,
-                contentW, contentH, _zoom, PanMargin, ref panX, ref panY);
+                contentW, contentH, _zoom, overscrollGraph, ref panX, ref panY);
             _panOffset = new Vector2(panX, panY);
         }
 

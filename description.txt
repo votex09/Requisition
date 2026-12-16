@@ -74,7 +74,7 @@ A visual graph explorer for item relationships. Hover any item and press a confi
 [*] [b]Info Panel[/b] — left-click a node to see NPC drop sources (with drop chance and stack range), shop availability, and Shimmer transmutations.
 [*] [b]Terminal integration[/b] — middle-click any node to jump to that recipe in the crafting tab.
 [*] [b]Minimap[/b] — corner overview of the full graph; click and drag to navigate.
-[*] Mouse-wheel zoom follows the cursor, and panning stays bounded so the tree cannot be dragged completely off-screen.
+[*] Mouse-wheel zoom follows the cursor, and panning has generous overscroll so edge nodes can be moved clear of the info panel.
 [*] Animated transitions, category-colored nodes. Draggable, resizable, minimizable.
 [/list]
 
