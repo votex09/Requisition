@@ -16,6 +16,8 @@ Extras features contributed by **FallenStar** (github.com/FallenStar08), merged 
 ### Fixed
 - Favorited items are no longer deposited into storage by shift-clicking or shift-dragging from the inventory
 - Defragment now merges duplicate stacks inside the same disk as well as moving stacks between disks
+- **Tier 1 disk upgrades accept any bar pairing** — Demonite or Crimtane can be used interchangeably, as can Gold or Platinum, in any combination
+- **Crafting Tree zoom now follows the cursor** instead of anchoring at the top-left, and panning is bounded so the tree cannot be dragged completely off-screen
 
 ## [0.5.21]
 

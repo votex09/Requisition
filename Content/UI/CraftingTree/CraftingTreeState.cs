@@ -12,6 +12,7 @@ using Terraria.ModLoader;
 using Terraria.UI;
 using TerraStorage.Content.UI;
 using TerraStorage.Content.UI.Elements;
+using TerraStorage.Common;
 using TerraStorage.Helpers;
 using TerraStorage.Systems;
 
@@ -71,6 +72,8 @@ namespace TerraStorage.Content.UI.CraftingTree
         private bool _panning;
         private Vector2 _panStart;
         private Vector2 _panOffsetStart;
+        private float _graphMinX, _graphMinY, _graphMaxX, _graphMaxY;
+        private const float PanMargin = 40f;
 
         // Minimap drag state
         private bool _minimapDragging;
@@ -450,6 +453,42 @@ namespace TerraStorage.Content.UI.CraftingTree
                 if (Math.Abs(shift) > 1f)
                     ShiftSubtree(_root, shift);
             }
+
+            UpdateGraphBounds();
+        }
+
+        private void UpdateGraphBounds()
+        {
+            if (_allNodes.Count == 0)
+            {
+                _graphMinX = _graphMinY = _graphMaxX = _graphMaxY = 0f;
+                return;
+            }
+
+            float minX = float.MaxValue, minY = float.MaxValue;
+            float maxX = float.MinValue, maxY = float.MinValue;
+            foreach (var node in _allNodes)
+            {
+                minX = Math.Min(minX, node.Position.X);
+                minY = Math.Min(minY, node.Position.Y);
+                maxX = Math.Max(maxX, node.Position.X + CraftingTreeNode.NodeSize.X);
+                maxY = Math.Max(maxY, node.Position.Y + CraftingTreeNode.NodeSize.Y);
+            }
+            _graphMinX = minX;
+            _graphMinY = minY;
+            _graphMaxX = maxX;
+            _graphMaxY = maxY;
+        }
+
+        private void ClampPanOffset()
+        {
+            float contentW = _panelWidth - 24f;
+            float contentH = _panelHeight - TitleBarHeight - 24f;
+            float panX = _panOffset.X;
+            float panY = _panOffset.Y;
+            CraftingTreeViewport.ClampPan(_graphMinX, _graphMinY, _graphMaxX, _graphMaxY,
+                contentW, contentH, _zoom, PanMargin, ref panX, ref panY);
+            _panOffset = new Vector2(panX, panY);
         }
 
         private float LayoutRightSubtree(CraftingTreeNode node, int depth, ref float y)
@@ -523,6 +562,7 @@ namespace TerraStorage.Content.UI.CraftingTree
                 viewW / 2f / _zoom - _root.Position.X - CraftingTreeNode.NodeSize.X / 2f,
                 viewH / 2f / _zoom - _root.Position.Y - CraftingTreeNode.NodeSize.Y / 2f
             );
+            ClampPanOffset();
         }
 
         public void SetPosition(float x, float y)
@@ -583,6 +623,7 @@ namespace TerraStorage.Content.UI.CraftingTree
                 contentW / 2f / _zoom - graphX,
                 contentH / 2f / _zoom - graphY
             );
+            ClampPanOffset();
         }
 
         // ─── Update ─────────────────────────────────────────────────────
@@ -626,6 +667,7 @@ namespace TerraStorage.Content.UI.CraftingTree
                     // Logical height; keep max >= min so Math.Clamp can't throw mid-resize.
                     float maxH = Math.Max(PanelMinHeight, Math.Min(UIDrawHelpers.UiHeight - _panelY - 10, PanelMaxHeight));
                     _panelHeight = Math.Clamp(_resizeOrigHeight + (mouse.Y - _resizeStart.Y), PanelMinHeight, maxH);
+                    ClampPanOffset();
                 }
                 _prevMouseLeft = UIClickBlocker.RealMouseLeft;
                 return;
@@ -660,6 +702,7 @@ namespace TerraStorage.Content.UI.CraftingTree
                 else
                 {
                     _panOffset = _panOffsetStart + (mouse - _panStart) / _zoom;
+                    ClampPanOffset();
                 }
                 _prevMouseLeft = UIClickBlocker.RealMouseLeft;
                 return;
@@ -699,18 +742,18 @@ namespace TerraStorage.Content.UI.CraftingTree
                     else
                     {
                         float oldZoom = _zoom;
-                        _zoom = Math.Clamp(_zoom + (scrollDelta > 0 ? ZoomStep : -ZoomStep), MinZoom, MaxZoom);
-
-                        // Zoom toward mouse position
-                        if (Math.Abs(oldZoom - _zoom) > 0.001f)
+                        float newZoom = Math.Clamp(_zoom + (scrollDelta > 0 ? ZoomStep : -ZoomStep), MinZoom, MaxZoom);
+                        if (Math.Abs(oldZoom - newZoom) > 0.001f)
                         {
-                            Vector2 graphUnderMouse = ScreenToGraph(mouse);
                             float contentX = _panelX + 12;
                             float contentY = _panelY + TitleBarHeight + 12;
-                            _panOffset = new Vector2(
-                                (mouse.X - contentX) / _zoom - graphUnderMouse.X,
-                                (mouse.Y - contentY) / _zoom - graphUnderMouse.Y
-                            );
+                            float panX = _panOffset.X;
+                            float panY = _panOffset.Y;
+                            CraftingTreeViewport.ZoomAroundCursor(contentX, contentY, mouse.X, mouse.Y,
+                                oldZoom, newZoom, ref panX, ref panY);
+                            _zoom = newZoom;
+                            _panOffset = new Vector2(panX, panY);
+                            ClampPanOffset();
                         }
                     }
                 }
@@ -892,6 +935,7 @@ namespace TerraStorage.Content.UI.CraftingTree
                     }
                 }
                 LayoutTree();
+                ClampPanOffset();
             }
 
             // Middle-click: send recipe to Terminal

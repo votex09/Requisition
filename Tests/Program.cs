@@ -79,6 +79,7 @@ namespace TerraStorage.Tests
             FavoritesRowCacheTests();
             VanillaMouseBlockingStaysInTheUIPhase();
             ModSelectorFiltersBothTabs();
+            CraftingTreeViewportTests();
             ScrollBoundsComeFromTheDrawGeometry();
             TrackingSnapshotIsScopedAndFailsSafe();
             StackIdentityTests();
@@ -2699,6 +2700,42 @@ namespace TerraStorage.Tests
                 "PU-01 mouseInterface is assigned only from UI-phase code [" + outsideTheUIPhase + "]");
             IsTrue(stoppedBlocking.Length == 0,
                 "PU-02 every Requisition window still blocks the vanilla mouse [" + stoppedBlocking + "]");
+        }
+
+        private static void CraftingTreeViewportTests()
+        {
+            Section("Crafting tree viewport zoom and bounded pan");
+
+            float panX = 7f, panY = -13f;
+            const float contentX = 12f, contentY = 42f, mouseX = 250f, mouseY = 180f;
+            const float oldZoom = 1f, newZoom = 1.4f;
+            float graphXBefore = (mouseX - contentX) / oldZoom - panX;
+            float graphYBefore = (mouseY - contentY) / oldZoom - panY;
+
+            CraftingTreeViewport.ZoomAroundCursor(contentX, contentY, mouseX, mouseY,
+                oldZoom, newZoom, ref panX, ref panY);
+            float graphXAfter = (mouseX - contentX) / newZoom - panX;
+            float graphYAfter = (mouseY - contentY) / newZoom - panY;
+            IsTrue(Math.Abs(graphXBefore - graphXAfter) < 0.001f && Math.Abs(graphYBefore - graphYAfter) < 0.001f,
+                "TV-01 zoom keeps the graph point under the cursor fixed");
+
+            float clampPanX = 1000f, clampPanY = 1000f;
+            CraftingTreeViewport.ClampPan(0, 0, 1000, 800, 400, 300, 1f, 0f,
+                ref clampPanX, ref clampPanY);
+            IsTrue(Math.Abs(clampPanX) < 0.001f && Math.Abs(clampPanY) < 0.001f,
+                "TV-02 the viewport cannot pan past the top-left graph edge");
+
+            clampPanX = -1000f; clampPanY = -1000f;
+            CraftingTreeViewport.ClampPan(0, 0, 1000, 800, 400, 300, 1f, 0f,
+                ref clampPanX, ref clampPanY);
+            IsTrue(Math.Abs(clampPanX + 600f) < 0.001f && Math.Abs(clampPanY + 500f) < 0.001f,
+                "TV-03 the viewport cannot pan past the bottom-right graph edge");
+
+            clampPanX = 0f; clampPanY = 0f;
+            CraftingTreeViewport.ClampPan(0, 0, 100, 100, 400, 300, 1f, 0f,
+                ref clampPanX, ref clampPanY);
+            IsTrue(Math.Abs(clampPanX - 150f) < 0.001f && Math.Abs(clampPanY - 100f) < 0.001f,
+                "TV-04 a graph smaller than the viewport is centered");
         }
 
         private static void ModSelectorFiltersBothTabs()

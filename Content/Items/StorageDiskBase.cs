@@ -199,9 +199,13 @@ namespace TerraStorage.Content.Items
         // Returns null for max-tier disks (no upgrade available).
         public static (int itemType, int count)[][] GetUpgradeOptions(DiskTier tier) => tier switch
         {
+            // Demonite/Crimtane and Gold/Platinum are interchangeable: all four pairings are
+            // valid Tier 1 upgrades regardless of world evil.
             DiskTier.Tier1 => new[]
             {
                 new (int, int)[] { (ItemID.CrimtaneBar,    10), (ItemID.GoldBar,     1), (ItemID.Lens, 1) },
+                new (int, int)[] { (ItemID.CrimtaneBar,    10), (ItemID.PlatinumBar, 1), (ItemID.Lens, 1) },
+                new (int, int)[] { (ItemID.DemoniteBar,    10), (ItemID.GoldBar,     1), (ItemID.Lens, 1) },
                 new (int, int)[] { (ItemID.DemoniteBar,    10), (ItemID.PlatinumBar, 1), (ItemID.Lens, 1) },
             },
             DiskTier.Tier2 => new[] { new (int, int)[] { (ItemID.HellstoneBar,   10), (ItemID.Obsidian,    3), (ItemID.Wire, 4) } },

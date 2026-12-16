@@ -276,22 +276,43 @@ namespace TerraStorage.Content.UI.Elements
             var opts = GetUpgradeOptions(_disks[_selectedIndex].Disk.Tier);
             if (opts == null) return;
 
-            // Try each option; pick the first one that's fully achievable.
+            // Pick the first fully achievable option. If none is affordable yet, show the option
+            // the player is closest to affording so alternate bar pairings are not ignored.
+            List<IngredientState> bestStates = null;
+            float bestScore = -1f;
+            int bestOption = 0;
             for (int oi = 0; oi < opts.Length; oi++)
             {
-                var states   = BuildStatesForOption(opts[oi]);
+                var states = BuildStatesForOption(opts[oi]);
                 bool feasible = true;
+                float score = 0f;
                 foreach (var s in states)
-                    if (s.Have < s.Need && !s.Craftable) { feasible = false; break; }
+                {
+                    bool satisfied = s.Have >= s.Need || s.Craftable;
+                    if (!satisfied) feasible = false;
+                    score += satisfied ? 1f
+                        : s.Need > 0 ? Math.Clamp(s.Have / (float)s.Need, 0f, 0.99f) : 1f;
+                }
 
-                if (feasible || oi == opts.Length - 1)
+                if (feasible)
                 {
                     _ingredientStates.AddRange(states);
                     _ingCacheOptionIdx = oi;
-                    _ingCacheCanAfford = feasible;
+                    _ingCacheCanAfford = true;
                     return;
                 }
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestOption = oi;
+                    bestStates = states;
+                }
             }
+
+            _ingredientStates.AddRange(bestStates);
+            _ingCacheOptionIdx = bestOption;
+            _ingCacheCanAfford = false;
         }
 
         private List<IngredientState> BuildStatesForOption((int itemType, int count)[] option)
