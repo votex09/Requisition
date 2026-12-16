@@ -2,23 +2,25 @@
 ## [0.6.0]
 
 ### Added
-Extras features contributed by **FallenStar** (github.com/FallenStar08), merged from the standalone "Requisition Extras" addon with credit, plus a few of our own. FallenStar was asked for permission to merge them but did not respond; these features will be removed if FallenStar requests it. Each can be turned off in the mod config (Mods → Requisition → Config):
+Extras features contributed by **FallenStar** (github.com/FallenStar08), adapted from the standalone "Requisition Extras" addon with credit. FallenStar was asked for permission to merge them but did not respond; these features will be removed if FallenStar requests it. Each Extras feature can be turned off in the mod config (Mods → Requisition → Config):
 - **Smart Overflow** — when your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal (single-player)
-- **Sell Duplicates** — a new Utilities tab in the Terminal that sells spare copies of unstackable gear held in your network; favourited and unique (per-instance) items are never sold. A **Sell Value** setting controls what fraction of an item's price you get (default 20%; 50% matches selling to an NPC)
-- **Fishing and Pets filters** — new filter buttons in the storage search bar
+- **Sell Duplicates** — a new Utilities tab in the Terminal that sells spare copies of unstackable gear held in your network; favourited and unique (per-instance) items are never sold. You can choose what to keep (keep count and matching mode) and which equipment categories to include. A **Sell Value** setting controls what fraction of an item's price you get (default 20%; 50% matches selling to an NPC). Single-player only
+- **Fishing and Pets filters** — new optional filter buttons in the Terminal's filter bar, used by the Storage and Crafting views
 - **Live Remote Terminal tooltip** — hovering a bound Remote Terminal shows its coordinates and the network's used/total capacity
 - **Unlock chests from storage** — open a locked chest with a key held in your network while carrying a bound Remote Terminal (single-player)
-- **Fill Stations from Storage** — a button on the Crafting Core that pulls the crafting stations your recipes still need out of your storage network and into the Core's empty slots (off by default)
-- **Research tab** (Journey Mode, off by default) — lists everything you have researched and spawns unlimited copies; greyed items can be finished off by feeding copies from your storage network
-- **Research as free ingredients** (Journey Mode, off by default) — in the Crafting tab, researched items count as unlimited ingredients, so recipes needing them craft without physical stock
-- **Mod selector drop-down** — a button beside the Terminal search bar opens a scrollable list of installed mods (plus vanilla Terraria). Picking a mod filters both the Storage grid and Crafting recipe list at once, without typing `@mod`
+- **Fill Stations from Storage** — a button on the Crafting Core that pulls the crafting stations your recipes still need out of your storage network and into the Core's empty slots (single-player, off by default)
+- **Research tab** (Journey Mode, single-player, off by default) — shows your researched items (click to spawn unlimited copies) and unfinished researchable items (greyed items can be finished by feeding copies from your storage network)
+- **Research as free ingredients** (Journey Mode, single-player, off by default; requires the Research tab option) — in the Crafting tab and disk upgrades, researched items count as unlimited ingredients, so recipes needing them craft without physical stock
+
+Also added:
+- **Mod selector drop-down** — a button beside the Terminal search bar opens a scrollable list of installed mods (plus vanilla Terraria). Picking a mod filters both the Storage grid and Crafting recipe list at once, without typing `@mod`. Always available (no config toggle)
 
 ### Fixed
 - Favorited items are no longer deposited into storage by shift-clicking or shift-dragging from the inventory
-- Defragment now merges duplicate stacks inside the same disk as well as moving stacks between disks
+- Defragment now merges duplicate stacks inside the same disk (including older fragmented stacks) as well as moving stacks between disks
 - **Tier 1 disk upgrades accept any bar pairing** — Demonite or Crimtane can be used interchangeably, as can Gold or Platinum, in any combination
 - **Crafting Tree zoom now follows the cursor** instead of anchoring at the top-left, and panning has overscroll padding so edge nodes can be moved clear of the info panel
-- **Multiplayer: storage updates now reliably reach every client.** Delta sync only sends the unique-item list when it actually changed, falls back to a chunked full-disk sync when a delta would exceed the packet limit, and applies pooled stack changes exactly instead of drifting when an item spans multiple stacks
+- **Multiplayer: storage updates now reliably reach every client.** Delta sync only sends the unique-item list when it actually changed, falls back to a chunked full-disk sync when a delta would exceed the packet limit, ignores stale deltas/snapshots, and applies pooled stack changes exactly instead of drifting when an item spans multiple stacks
 - **Multiplayer: withdrawing or crafting into a full cursor/inventory no longer destroys items.** Returned items are delivered without overwriting an unrelated cursor stack, leftovers wait for room instead of being discarded, and crafted items keep their mod data
 - **Multiplayer: a completed craft now plays the pickup sound** and confirms success from the server instead of only ticking when the request is sent
 - **Multiplayer: disk tier upgrades update disk capacity on every client** instead of leaving other players' Terminal showing the old tier
@@ -304,9 +306,6 @@ Just a version bump for imaging stuff on workshop.
 
 ### Removed
 - Custom source items and tiles (Water Source, Lava Source, Honey Source, Snow Globe, Ectomist Emitter, Shimmer Source)
-
-### TODO
-- Terminal does not refresh its connected disk list when another player inserts or removes a disk while it is open. Other players' terminals go stale until reopened. Fix: broadcast an updated disk list to all open terminals on insert/remove, and refresh `_connectedDiskIds` in `TerminalUIState` on receipt.
 
 ## [0.1.7] - Prior release
 
