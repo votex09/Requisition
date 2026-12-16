@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
+using Terraria.ModLoader;
 using Terraria.ModLoader.Default;
 using TerraStorage.Common;
 using TerraStorage.Systems;
@@ -85,13 +86,13 @@ namespace TerraStorage.Content.UI.Extras
         // Sells duplicate unstackable equipment across the given disks. Returns a report; the
         // caller shows it. Coins go to the local player. In singleplayer this mutates the disks
         // directly and bumps the storage version so the grid refreshes and the world saves.
+        // In multiplayer the Extras tab sends SellDuplicatesRequest and the server calls
+        // ExecuteAuthoritative on its own disk data.
         public static SellReport Execute(IReadOnlyList<Guid> diskIds, SellOptions options)
         {
             options ??= new SellOptions();
             var report = new SellReport();
 
-            // Disk data is authoritative on the server; a client editing it would desync. MP
-            // support needs a request packet (deferred), so refuse rather than corrupt state.
             if (Main.netMode == NetmodeID.MultiplayerClient)
             {
                 report.BlockedMultiplayer = true;
@@ -102,12 +103,36 @@ namespace TerraStorage.Content.UI.Extras
             if (sys == null || diskIds == null || diskIds.Count == 0)
                 return report;
 
+            var favorites = StoragePlayerSystem.Local;
+            report = ExecuteAuthoritative(diskIds, options,
+                (type, prefix) => favorites.IsItemFavorited(type, prefix));
+            if (report.ItemsSold <= 0)
+                return report;
+
+            GiveCoins(Main.LocalPlayer, report.EarnedCopper);
+            sys.BumpStorageVersion();
+            BackupSystem.MarkDirty();
+            return report;
+        }
+
+        // Removes the chosen stacks from the server's authoritative disk data without paying out
+        // or bumping versions. The caller owns modification tracking, coin delivery and response.
+        public static SellReport ExecuteAuthoritative(IReadOnlyList<Guid> diskIds, SellOptions options,
+            Func<int, int, bool> isFavorited)
+        {
+            options ??= new SellOptions();
+            var report = new SellReport();
+
+            var sys = StorageWorldSystem.Instance;
+            if (sys == null || diskIds == null || diskIds.Count == 0)
+                return report;
+
             var disks = diskIds.Select(sys.GetDiskData).Where(d => d != null).ToList();
             if (disks.Count == 0)
                 return report;
 
-            var favorites = StoragePlayerSystem.Local;
-            var candidates = CollectCandidates(disks, favorites, options);
+            isFavorited ??= (_, _) => false;
+            var candidates = CollectCandidates(disks, isFavorited, options);
             if (candidates.Count == 0)
                 return report;
 
@@ -119,6 +144,7 @@ namespace TerraStorage.Content.UI.Extras
             foreach (var c in toSell)
             {
                 c.Disk.Items.Remove(c.Stack);
+                sys.MarkDiskModified(c.Disk.DiskId);
 
                 long value = RequisitionConfig.SellValueFor(c.Value);
                 report.EarnedCopper += value;
@@ -135,14 +161,21 @@ namespace TerraStorage.Content.UI.Extras
                 line.Value += value;
             }
 
-            if (report.ItemsSold > 0)
-            {
-                GiveCoins(Main.LocalPlayer, report.EarnedCopper);
-                sys.BumpStorageVersion();
-                BackupSystem.MarkDirty();
-            }
-
             return report;
+        }
+
+        // Latest server answer for the Extras panel to poll (MP has no synchronous return value).
+        public static int ServerResultVersion { get; private set; }
+        public static bool LastServerSuccess { get; private set; }
+        public static int LastServerItemsSold { get; private set; }
+        public static long LastServerEarnedCopper { get; private set; }
+
+        internal static void ApplyServerResult(bool success, int itemsSold, long earnedCopper)
+        {
+            LastServerSuccess = success;
+            LastServerItemsSold = itemsSold;
+            LastServerEarnedCopper = earnedCopper;
+            ServerResultVersion++;
         }
 
         private sealed class Candidate
@@ -158,7 +191,7 @@ namespace TerraStorage.Content.UI.Extras
         // Unstackable equipment only, skipping favorites, unloaded mod items, and any stack that
         // is its own item (IsUnique) - the last rule is what keeps a god-roll weapon from being
         // treated as a spare copy of a plain one.
-        private static List<Candidate> CollectCandidates(List<DiskData> disks, StoragePlayerSystem favorites, SellOptions options)
+        private static List<Candidate> CollectCandidates(List<DiskData> disks, Func<int, int, bool> isFavorited, SellOptions options)
         {
             var list = new List<Candidate>();
             foreach (var disk in disks)
@@ -173,7 +206,7 @@ namespace TerraStorage.Content.UI.Extras
                         continue;
                     if (item.ModItem is UnloadedItem)
                         continue;
-                    if (favorites.IsItemFavorited(item.type, item.prefix))
+                    if (isFavorited(item.type, item.prefix))
                         continue;
                     if (!ShouldSell(item, options))
                         continue;
@@ -218,20 +251,41 @@ namespace TerraStorage.Content.UI.Extras
                 return;
 
             var src = player.GetSource_Misc("Requisition_SellDuplicates");
-            GiveCoin(player, src, ItemID.PlatinumCoin, totalCopper / 1_000_000);
-            totalCopper %= 1_000_000;
-            GiveCoin(player, src, ItemID.GoldCoin, totalCopper / 10_000);
-            totalCopper %= 10_000;
-            GiveCoin(player, src, ItemID.SilverCoin, totalCopper / 100);
-            GiveCoin(player, src, ItemID.CopperCoin, totalCopper % 100);
+            GiveCoinItems(totalCopper, (coinType, stack) => player.QuickSpawnItem(src, coinType, stack));
         }
 
-        private static void GiveCoin(Player player, Terraria.DataStructures.IEntitySource src, int coinType, long count)
+        // Server-side coin reward sends each coin stack to the client directly; the client's
+        // give-item path delivers it without touching the server's dummy player inventory.
+        internal static void GiveCoinsToClient(Mod mod, int toClient, long totalCopper)
+        {
+            GiveCoinItems(totalCopper, (coinType, stack) =>
+            {
+                var coin = new Item();
+                coin.SetDefaults(coinType);
+                coin.stack = stack;
+                NetworkHandler.SendGiveItemToClient(mod, toClient, coin);
+            });
+        }
+
+        private static void GiveCoinItems(long totalCopper, Action<int, int> give)
+        {
+            if (totalCopper <= 0)
+                return;
+
+            GiveCoinStack(give, ItemID.PlatinumCoin, totalCopper / 1_000_000);
+            totalCopper %= 1_000_000;
+            GiveCoinStack(give, ItemID.GoldCoin, totalCopper / 10_000);
+            totalCopper %= 10_000;
+            GiveCoinStack(give, ItemID.SilverCoin, totalCopper / 100);
+            GiveCoinStack(give, ItemID.CopperCoin, totalCopper % 100);
+        }
+
+        private static void GiveCoinStack(Action<int, int> give, int coinType, long count)
         {
             while (count > 0)
             {
                 int stack = (int)Math.Min(count, 999);
-                player.QuickSpawnItem(src, coinType, stack);
+                give(coinType, stack);
                 count -= stack;
             }
         }

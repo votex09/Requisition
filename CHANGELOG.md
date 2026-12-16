@@ -3,14 +3,16 @@
 
 ### Added
 Extras features contributed by **FallenStar** (github.com/FallenStar08), adapted from the standalone "Requisition Extras" addon with credit. FallenStar was asked for permission to merge them but did not respond (I hadn't seen them online in about a month); these features will be removed if FallenStar requests it. Each Extras feature can be turned off in the mod config (Mods → Requisition → Config):
-- **Smart Overflow** — when your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal (single-player)
-- **Sell Duplicates** — a new Utilities tab in the Terminal that sells spare copies of unstackable gear held in your network; favourited and unique (per-instance) items are never sold. You can choose what to keep (keep count and matching mode) and which equipment categories to include. A **Sell Value** setting controls what fraction of an item's price you get (default 20%; 50% matches selling to an NPC). Single-player only
+- **Smart Overflow** — when your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal
+- **Sell Duplicates** — a new Utilities tab in the Terminal that sells spare copies of unstackable gear held in your network; favourited and unique (per-instance) items are never sold. You can choose what to keep (keep count and matching mode) and which equipment categories to include. A **Sell Value** setting controls what fraction of an item's price you get (default 20%; 50% matches selling to an NPC)
 - **Fishing and Pets filters** — new optional filter buttons in the Terminal's filter bar, used by the Storage and Crafting views
 - **Live Remote Terminal tooltip** — hovering a bound Remote Terminal shows its coordinates and the network's used/total capacity
-- **Unlock chests from storage** — open a locked chest with a key held in your network while carrying a bound Remote Terminal (single-player)
-- **Fill Stations from Storage** — a button on the Crafting Core that pulls the crafting stations your recipes still need out of your storage network and into the Core's empty slots (single-player, off by default)
-- **Research tab** (Journey Mode, single-player, off by default) — shows your researched items (click to spawn unlimited copies) and unfinished researchable items (greyed items can be finished by feeding copies from your storage network)
-- **Research as free ingredients** (Journey Mode, single-player, off by default; requires the Research tab option) — in the Crafting tab and disk upgrades, researched items count as unlimited ingredients, so recipes needing them craft without physical stock
+- **Unlock chests from storage** — open a locked chest with a key held in your network while carrying a bound Remote Terminal
+- **Fill Stations from Storage** — a button on the Crafting Core that pulls the crafting stations your recipes still need out of your storage network and into the Core's empty slots (off by default)
+- **Research tab** (Journey Mode, off by default) — shows your researched items (click to spawn unlimited copies) and unfinished researchable items (greyed items can be finished by feeding copies from your storage network)
+- **Research as free ingredients** (Journey Mode, off by default; requires the Research tab option) — in the Crafting tab and disk upgrades, researched items count as unlimited ingredients, so recipes needing them craft without physical stock
+
+All of the Extras features work in single-player and multiplayer. In multiplayer the server performs duplicate sales, overflow deposits, station fills, chest unlocks, research duplication/from-storage extraction and research-as-free-ingredients crafting; Journey Mode research progress is synced from each player to the server (vanilla keeps it per-player).
 
 Also added:
 - **Mod selector drop-down** — a button beside the Terminal search bar opens a scrollable list of installed mods (plus vanilla Terraria). Picking a mod filters both the Storage grid and Crafting recipe list at once, without typing `@mod`. Always available (no config toggle)

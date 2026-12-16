@@ -130,22 +130,22 @@ Configs: {
 
 		EnableSmartOverflow: {
 			Label: Smart Overflow
-			Tooltip: When your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal. Single-player only
+			Tooltip: When your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal
 		}
 
 		EnableNetworkKeyUnlock: {
 			Label: Unlock Chests From Storage
-			Tooltip: Open a locked chest with a key held in your storage network, as long as you carry a bound Remote Terminal. Single-player only
+			Tooltip: Open a locked chest with a key held in your storage network, as long as you carry a bound Remote Terminal
 		}
 
 		EnableResearchDuplication: {
 			Label: Research Duplication
-			Tooltip: Adds a Research tab to the Terminal in Journey Mode, listing your researched items and spawning unlimited copies of them. Needs a Journey Mode world and single-player. Off by default
+			Tooltip: Adds a Research tab to the Terminal in Journey Mode, listing your researched items and spawning unlimited copies of them. Needs a Journey Mode world. Off by default
 		}
 
 		EnableResearchCrafting: {
 			Label: Research as Free Ingredients
-			Tooltip: In the Crafting tab, Journey Mode researched items count as unlimited ingredients, so recipes needing them craft without physical stock. Needs Research Duplication, Journey Mode and single-player. Off by default
+			Tooltip: In the Crafting tab, Journey Mode researched items count as unlimited ingredients, so recipes needing them craft without physical stock. Needs Research Duplication and Journey Mode. Off by default
 		}
 	}
 
@@ -212,7 +212,7 @@ Configs: {
 
 		EnableStationAutoPopulate: {
 			Label: Fill Crafting Core Stations
-			Tooltip: Adds a button to the Crafting Core that fills its empty station slots with station items from the network of a bound Remote Terminal you carry. Single-player only. Experimental, off by default
+			Tooltip: Adds a button to the Crafting Core that fills its empty station slots with station items from the network of a bound Remote Terminal you carry. Experimental, off by default
 		}
 
 		EnableFishingCategory: {

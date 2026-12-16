@@ -9,6 +9,7 @@ using Terraria.ModLoader;
 using TerraStorage.Content.Items;
 using TerraStorage.Content.Tiles;
 using TerraStorage.Helpers;
+using TerraStorage.Common;
 
 namespace TerraStorage.Systems
 {
@@ -17,11 +18,12 @@ namespace TerraStorage.Systems
     // whichever Terminal(s) a Remote Terminal in your inventory is bound to.
     //
     // Feature contributed by FallenStar (github.com/FallenStar08), merged from the standalone
-    // Requisition Extras addon. Gated by EnableSmartOverflow. Single-player only
-    // for now - in multiplayer the deposit must be routed through the server.
+    // Requisition Extras addon. Gated by EnableSmartOverflow. In multiplayer the client predicts
+    // room from its mirrored disk data and sends the overflow amount to the server; the server
+    // resolves the network and inserts it authoritatively, returning anything that did not fit.
     public class StorageOverflowPlayer : ModPlayer
     {
-        private readonly List<List<Guid>> _networks = new();
+        private readonly List<(int terminalId, List<Guid> diskIds)> _networks = new();
         private List<Point16> _cur = new();
         private List<Point16> _last = new();
         private bool _dirty = true;
@@ -39,7 +41,7 @@ namespace TerraStorage.Systems
 
         private bool Enabled =>
             RequisitionConfig.Instance?.EnableSmartOverflow == true
-            && Main.netMode == NetmodeID.SinglePlayer;
+            && Main.netMode != NetmodeID.Server;
 
         public bool HasActiveStorage => Enabled && _networks.Count > 0;
 
@@ -59,7 +61,7 @@ namespace TerraStorage.Systems
             bool ok = false;
             foreach (var network in _networks)
             {
-                if (StorageWorldSystem.Instance?.HasRoomFor(network, item) == true)
+                if (StorageWorldSystem.Instance?.HasRoomFor(network.diskIds, item) == true)
                 {
                     ok = true;
                     break;
@@ -133,10 +135,20 @@ namespace TerraStorage.Systems
             {
                 if (!seen.Add(pos))
                     continue;
+                if (!TileEntity.ByPosition.TryGetValue(pos, out var entity) || entity is not TerminalEntity terminal)
+                    continue;
                 var diskIds = StorageNetwork.GetAllConnectedDiskIds(pos);
                 if (diskIds is { Count: > 0 })
-                    _networks.Add(diskIds);
+                    _networks.Add((terminal.ID, diskIds));
             }
+        }
+
+        private (int terminalId, List<Guid> diskIds) FindAcceptingNetwork(Item item)
+        {
+            foreach (var network in _networks)
+                if (StorageWorldSystem.Instance?.HasRoomFor(network.diskIds, item) == true)
+                    return network;
+            return default;
         }
 
         public override bool OnPickup(Item item)
@@ -153,16 +165,34 @@ namespace TerraStorage.Systems
 
                 if (leftover.stack > 0)
                 {
-                    bool stored = DepositAll(leftover);
-                    if (!stored
-                        && Main.GameUpdateCount - _lastFullMsg > FULL_MSG_COOLDOWN)
+                    if (Main.netMode == NetmodeID.MultiplayerClient)
                     {
-                        Main.NewText("Storage network is full!", Color.OrangeRed);
-                        _lastFullMsg = Main.GameUpdateCount;
+                        var network = FindAcceptingNetwork(leftover);
+                        if (network.diskIds != null)
+                        {
+                            NetworkHandler.SendOverflowDepositRequest(
+                                ModLoader.GetMod("TerraStorage"), network.terminalId, leftover);
+                            leftover.TurnToAir();
+                        }
+                        else if (Main.GameUpdateCount - _lastFullMsg > FULL_MSG_COOLDOWN)
+                        {
+                            Main.NewText("Storage network is full!", Color.OrangeRed);
+                            _lastFullMsg = Main.GameUpdateCount;
+                        }
                     }
-                    else if (stored)
+                    else
                     {
-                        SoundEngine.PlaySound(SoundID.Grab);
+                        bool stored = DepositAll(leftover);
+                        if (!stored
+                            && Main.GameUpdateCount - _lastFullMsg > FULL_MSG_COOLDOWN)
+                        {
+                            Main.NewText("Storage network is full!", Color.OrangeRed);
+                            _lastFullMsg = Main.GameUpdateCount;
+                        }
+                        else if (stored)
+                        {
+                            SoundEngine.PlaySound(SoundID.Grab);
+                        }
                     }
                 }
 
@@ -187,6 +217,33 @@ namespace TerraStorage.Systems
             }
         }
 
+        // Server response for an overflow deposit. Anything that did not fit is returned to the
+        // client and delivered without ever overwriting a cursor stack or discarding a leftover.
+        internal void HandleOverflowResult(int itemType, int offered, int stored, Item leftover)
+        {
+            if (stored > 0)
+            {
+                var sample = new Item();
+                sample.SetDefaults(itemType);
+                PopupText.NewText(PopupTextContext.ItemPickupToVoidContainer, sample, stored);
+                _acceptCache.Remove(itemType);
+                SoundEngine.PlaySound(SoundID.Grab);
+            }
+
+            if (leftover != null && !leftover.IsAir)
+                NetworkHandler.DeliverItemToLocalPlayer(leftover, preferInventory: true);
+
+            if (stored <= 0)
+            {
+                if (Main.GameUpdateCount - _lastFullMsg > FULL_MSG_COOLDOWN)
+                {
+                    Main.NewText("Storage network is full!", Color.OrangeRed);
+                    _lastFullMsg = Main.GameUpdateCount;
+                }
+                _acceptCache[itemType] = (Main.GameUpdateCount, false);
+            }
+        }
+
         // Deposits item into each bound network until it is gone. Returns true if all stored.
         private bool DepositAll(Item item)
         {
@@ -195,7 +252,7 @@ namespace TerraStorage.Systems
             {
                 if (item.stack <= 0)
                     break;
-                item.stack = StorageWorldSystem.Instance.InsertItem(network, item);
+                item.stack = StorageWorldSystem.Instance.InsertItem(network.diskIds, item);
             }
 
             if (item.stack < start)

@@ -9,6 +9,7 @@ using Terraria.GameContent.Creative;
 using Terraria.GameContent.UI.Elements;
 using Terraria.ID;
 using Terraria.Localization;
+using Terraria.ModLoader;
 using Terraria.UI;
 using TerraStorage.Common;
 using TerraStorage.Content.UI.Elements;
@@ -22,12 +23,17 @@ namespace TerraStorage.Content.UI.Extras
     //     finish researching them using copies pulled from the storage network.
     // The community-requested research-duplication disk (via AudioForger, offered by FallenStar),
     // like Magic Storage's research add-on. Only shown when ResearchRule.TabVisible holds (server
-    // flag + Journey Mode + a research disk in the network + single-player).
+    // flag + Journey Mode). In multiplayer the server grants duplicated items and validates
+    // research completion from the player's synced research state, and performs research-from-storage
+    // extraction from its authoritative disk data.
     //
     // Immediate-mode like ExtrasPanel: DrawSelf lays out and paints the grid, LeftClick routes. The
     // list is built once per open (Rebuild) and re-filtered on search, never per frame.
     public sealed class ResearchPanel : UIElement
     {
+        private static int _serverRefreshVersion;
+
+        internal static void NotifyServerResearchChanged() => _serverRefreshVersion++;
         // One grid entry: an item plus its research state.
         private readonly struct Cell
         {
@@ -41,6 +47,7 @@ namespace TerraStorage.Content.UI.Extras
 
         private readonly Func<bool> _freshPress;   // false on the click that opened the Terminal
         private readonly Func<IReadOnlyList<Guid>> _getDiskIds;
+        private readonly Func<int> _getTerminalId;
 
         private readonly List<Cell> _all = new();   // every shown cell (researched + researchable)
         private readonly List<Cell> _shown = new(); // after the search filter
@@ -48,6 +55,7 @@ namespace TerraStorage.Content.UI.Extras
         private StorageSearchBar _search;
         private UIScrollbar _scrollbar;
         private string _query = "";
+        private int _lastServerRefreshVersion;
 
         private const float CellSize = 48f;
         private const float SearchHeight = 30f;
@@ -57,10 +65,13 @@ namespace TerraStorage.Content.UI.Extras
         private Rectangle _gridRect;
         private int _columns = 1;
 
-        public ResearchPanel(Func<bool> freshPress, Func<IReadOnlyList<Guid>> getDiskIds)
+        public ResearchPanel(Func<bool> freshPress, Func<IReadOnlyList<Guid>> getDiskIds,
+            Func<int> getTerminalId)
         {
             _freshPress = freshPress;
             _getDiskIds = getDiskIds;
+            _getTerminalId = getTerminalId;
+            _lastServerRefreshVersion = _serverRefreshVersion;
         }
 
         public override void OnInitialize()
@@ -161,6 +172,12 @@ namespace TerraStorage.Content.UI.Extras
         public override void Update(GameTime gameTime)
         {
             base.Update(gameTime);
+            int refreshVersion = _serverRefreshVersion;
+            if (refreshVersion != _lastServerRefreshVersion)
+            {
+                _lastServerRefreshVersion = refreshVersion;
+                Rebuild();
+            }
             int rows = (_shown.Count + _columns - 1) / _columns;
             int visible = Math.Max(1, _gridRect.Height / (int)CellSize);
             _scrollbar.SetView(visible, rows);
@@ -235,6 +252,14 @@ namespace TerraStorage.Content.UI.Extras
         // occupied, route to the inventory instead of overwriting what the player holds.
         private void SpawnToCursor(int type)
         {
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+            {
+                StoragePlayerSystem.Local?.SendResearchSyncIfChanged();
+                NetworkHandler.SendResearchSpawnRequest(ModLoader.GetMod("TerraStorage"), type,
+                    fullStack: false, toCursor: true);
+                return;
+            }
+
             var it = new Item();
             it.SetDefaults(type);
             it.stack = 1;
@@ -253,6 +278,14 @@ namespace TerraStorage.Content.UI.Extras
         // Shift / right-click spawns straight into the inventory: a full stack (shift) or one (right).
         private void SpawnToInventory(int type, bool fullStack)
         {
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+            {
+                StoragePlayerSystem.Local?.SendResearchSyncIfChanged();
+                NetworkHandler.SendResearchSpawnRequest(ModLoader.GetMod("TerraStorage"), type,
+                    fullStack, toCursor: false);
+                return;
+            }
+
             var tmp = new Item();
             tmp.SetDefaults(type);
             int count = ResearchRule.StackToSpawn(fullStack ? tmp.maxStack : 1, tmp.maxStack);
@@ -270,6 +303,17 @@ namespace TerraStorage.Content.UI.Extras
             int remaining = ResearchProgressRule.Remaining(cell.Current, cell.Needed);
             if (remaining <= 0)
                 return;
+
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+            {
+                StoragePlayerSystem.Local?.SendResearchSyncIfChanged();
+                NetworkHandler.SendResearchFromStorageRequest(
+                    ModLoader.GetMod("TerraStorage"),
+                    _getTerminalId?.Invoke() ?? -1,
+                    cell.Type,
+                    cell.Current);
+                return;
+            }
 
             var sys = StorageWorldSystem.Instance;
             if (sys == null)

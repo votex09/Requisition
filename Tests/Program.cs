@@ -4991,27 +4991,26 @@ namespace TerraStorage.Tests
 
         private static void ResearchGatesAndSpawnAmounts()
         {
-            // TabVisible: every gate must hold. The three args are (featureEnabled, journeyMode,
-            // singlePlayer). No research disk is required - a Journey world with the flag on is enough.
-            IsTrue(ResearchRule.TabVisible(true, true, true), "RD-01 all gates on -> tab shows");
-            IsFalse(ResearchRule.TabVisible(false, true, true), "RD-02 feature flag off -> hidden");
-            IsFalse(ResearchRule.TabVisible(true, false, true), "RD-03 not Journey Mode -> hidden");
-            IsFalse(ResearchRule.TabVisible(true, true, false), "RD-04 multiplayer -> hidden");
-            IsFalse(ResearchRule.TabVisible(false, false, false), "RD-05 all gates off -> hidden");
-            IsFalse(ResearchRule.TabVisible(true, false, false), "RD-06 journey but multiplayer -> hidden");
+            // TabVisible: every gate must hold. The two args are (featureEnabled, journeyMode).
+            // No research disk is required - a Journey world with the flag on is enough, and it
+            // works in single-player and multiplayer alike.
+            IsTrue(ResearchRule.TabVisible(true, true), "RD-01 both gates on -> tab shows");
+            IsFalse(ResearchRule.TabVisible(false, true), "RD-02 feature flag off -> hidden");
+            IsFalse(ResearchRule.TabVisible(true, false), "RD-03 not Journey Mode -> hidden");
+            IsFalse(ResearchRule.TabVisible(false, false), "RD-04 both gates off -> hidden");
 
             // CanDuplicate: only fully-researched items.
-            IsTrue(ResearchRule.CanDuplicate(true), "RD-07 a researched item can be duplicated");
-            IsFalse(ResearchRule.CanDuplicate(false), "RD-08 an unresearched item cannot");
+            IsTrue(ResearchRule.CanDuplicate(true), "RD-05 a researched item can be duplicated");
+            IsFalse(ResearchRule.CanDuplicate(false), "RD-06 an unresearched item cannot");
 
             // StackToSpawn: capped at the item's own max stack.
-            Eq(ResearchRule.StackToSpawn(1, 999), 1, "RD-09 a single click spawns one");
-            Eq(ResearchRule.StackToSpawn(999, 999), 999, "RD-10 a full-stack request on a stackable");
-            Eq(ResearchRule.StackToSpawn(999, 1), 1, "RD-11 a full-stack request on a maxStack 1 item caps at 1");
-            Eq(ResearchRule.StackToSpawn(50, 99), 50, "RD-12 a request under the cap is honoured");
-            Eq(ResearchRule.StackToSpawn(0, 999), 0, "RD-13 a zero request spawns nothing");
-            Eq(ResearchRule.StackToSpawn(-5, 999), 0, "RD-14 a negative request spawns nothing");
-            Eq(ResearchRule.StackToSpawn(1, 0), 0, "RD-15 a zero max stack spawns nothing");
+            Eq(ResearchRule.StackToSpawn(1, 999), 1, "RD-07 a single click spawns one");
+            Eq(ResearchRule.StackToSpawn(999, 999), 999, "RD-08 a full-stack request on a stackable");
+            Eq(ResearchRule.StackToSpawn(999, 1), 1, "RD-09 a full-stack request on a maxStack 1 item caps at 1");
+            Eq(ResearchRule.StackToSpawn(50, 99), 50, "RD-10 a request under the cap is honoured");
+            Eq(ResearchRule.StackToSpawn(0, 999), 0, "RD-11 a zero request spawns nothing");
+            Eq(ResearchRule.StackToSpawn(-5, 999), 0, "RD-12 a negative request spawns nothing");
+            Eq(ResearchRule.StackToSpawn(1, 0), 0, "RD-13 a zero max stack spawns nothing");
         }
 
         private static void ResearchProgressFromStorageArithmetic()

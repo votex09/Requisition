@@ -22,8 +22,9 @@ namespace TerraStorage.Systems
 
         // Journey Mode research-as-free-ingredients. The hook is installed once and self-gates on
         // every call, so toggling the config or changing mode takes effect live. It returns null
-        // (=> no change to crafting) unless the flag is on, the world is Journey Mode, and we are
-        // not a multiplayer client (research state is local-only, so MP would desync).
+        // (=> no change to crafting) unless both research flags are on and the world is Journey
+        // Mode. On a client/single-player it reads the local player's creative tracker; server
+        // handlers install a per-request hook that reads that sender's synced research state.
         public override void Load()
         {
             RecipeResolver.ResearchedItemTypes = ResearchedTypesForCrafting;
@@ -34,17 +35,38 @@ namespace TerraStorage.Systems
             RecipeResolver.ResearchedItemTypes = null;
         }
 
-        private static HashSet<int> ResearchedTypesForCrafting()
+        public static HashSet<int> ResearchedTypesForPlayer(Player player)
         {
             var cfg = RequisitionConfig.Instance;
             if (cfg == null || !cfg.EnableResearchCrafting || !cfg.EnableResearchDuplication)
                 return null;
-            if (!Main.GameModeInfo.IsJourneyMode || Main.netMode == NetmodeID.MultiplayerClient)
+            if (!Main.GameModeInfo.IsJourneyMode)
+                return null;
+
+            if (Main.netMode == NetmodeID.Server)
+            {
+                if (player == null)
+                    return null;
+                var synced = player.GetModPlayer<StoragePlayerSystem>().ServerResearchedTypes;
+                return synced != null && synced.Count > 0 ? synced : null;
+            }
+
+            var sacrifices = (player ?? Main.LocalPlayer)?.creativeTracker?.ItemSacrifices;
+            if (sacrifices == null)
                 return null;
 
             var list = new List<int>();
-            Main.LocalPlayer.creativeTracker.ItemSacrifices.FillListOfItemsThatCanBeObtainedInfinitely(list);
-            return new HashSet<int>(list);
+            sacrifices.FillListOfItemsThatCanBeObtainedInfinitely(list);
+            return list.Count > 0 ? new HashSet<int>(list) : null;
+        }
+
+        private static HashSet<int> ResearchedTypesForCrafting()
+        {
+            // Server handlers temporarily replace RecipeResolver.ResearchedItemTypes with a
+            // requester-specific hook; outside one there is no "local player" whose research counts.
+            if (Main.netMode == NetmodeID.Server)
+                return null;
+            return ResearchedTypesForPlayer(Main.LocalPlayer);
         }
 
         public override void PostAddRecipes()

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Terraria;
 using Terraria.DataStructures;
@@ -17,8 +18,9 @@ namespace TerraStorage.Content.UI.Extras
     // Requisition Extras addon. Gated by EnableStationAutoPopulate.
     //
     // Scoped to the network of a bound Remote Terminal you are carrying - the same convention as
-    // smart overflow and network-key unlock - so no multi-network cache is needed. Single-player
-    // only: pulling from disks and mutating the Core must be server-authoritative in multiplayer.
+    // smart overflow and network-key unlock - so no multi-network cache is needed. In
+    // multiplayer the server resolves that network from the sender's carried Remote Terminal (or
+    // nearest Terminal) and performs the Core mutation and disk extraction itself.
     public static class StationAutoPopulateService
     {
         // The set of station tiles some recipe actually requires. Computed once (recipes are fixed
@@ -28,22 +30,30 @@ namespace TerraStorage.Content.UI.Extras
 
         public static int Execute(CraftingCoreEntity core)
         {
-            if (core == null)
-                return 0;
-            if (Main.netMode != NetmodeID.SinglePlayer)
+            if (core == null || Main.netMode == NetmodeID.MultiplayerClient)
                 return 0;
 
-            var sys = StorageWorldSystem.Instance;
-            if (sys == null)
-                return 0;
-
-            var diskIds = FindCarriedNetwork();
+            var diskIds = FindCarriedNetwork(Main.LocalPlayer);
             // No carried Remote Terminal (or its network is empty): fall back to the network of the
             // Crafting Terminal nearest the Core. The Core sits in the world beside its base, so this
             // is the intuitive source; it matches the Remote-Terminal convention rather than replacing it.
             if (diskIds == null || diskIds.Count == 0)
                 diskIds = FindNearestTerminalNetwork(core);
             if (diskIds == null || diskIds.Count == 0)
+                return 0;
+
+            return ExecuteForNetwork(core, diskIds);
+        }
+
+        // Mutates the Core and the already-resolved server/SP disk network. Callers on the server
+        // begin modification tracking and sync the Core/disk deltas after this returns.
+        public static int ExecuteForNetwork(CraftingCoreEntity core, List<Guid> diskIds)
+        {
+            if (core == null || diskIds == null || diskIds.Count == 0)
+                return 0;
+
+            var sys = StorageWorldSystem.Instance;
+            if (sys == null)
                 return 0;
 
             core.EnsureSlotsInitialized();
@@ -103,7 +113,6 @@ namespace TerraStorage.Content.UI.Extras
                 return 0;
 
             var plan = StationAutoPopulateRule.PlanInsertions(candidates, missing, free);
-            var mod = ModLoader.GetMod("TerraStorage");
             int inserted = 0;
 
             foreach (int itemType in plan)
@@ -123,7 +132,6 @@ namespace TerraStorage.Content.UI.Extras
                     continue;
                 }
 
-                NetworkHandler.SendSyncStationInsert(mod, core.ID, slot, core.StationSlots[slot]);
                 inserted++;
             }
 
@@ -135,10 +143,12 @@ namespace TerraStorage.Content.UI.Extras
             return inserted;
         }
 
-        // The network of a bound Remote Terminal the local player is carrying, or null.
-        private static List<System.Guid> FindCarriedNetwork()
+        // The network of a bound Remote Terminal the given player is carrying, or null.
+        public static List<System.Guid> FindCarriedNetwork(Player player)
         {
-            foreach (Item inv in Main.LocalPlayer.inventory)
+            if (player == null)
+                return null;
+            foreach (Item inv in player.inventory)
             {
                 if (inv.IsAir || inv.ModItem is not RemoteTerminal remote)
                     continue;
@@ -156,7 +166,7 @@ namespace TerraStorage.Content.UI.Extras
         // null. Used when no bound Remote Terminal is carried: the Core is placed in the world beside
         // its base, so the nearest Terminal is the network the player is standing at. Same radius and
         // distance metric as StorageNetwork.HasTerminalNearby.
-        private static List<System.Guid> FindNearestTerminalNetwork(CraftingCoreEntity core)
+        public static List<System.Guid> FindNearestTerminalNetwork(CraftingCoreEntity core)
         {
             if (core == null)
                 return null;

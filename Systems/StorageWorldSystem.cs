@@ -45,6 +45,11 @@ namespace TerraStorage.Systems
         public int GetDiskSeqNum(Guid diskId) =>
             _diskSeqNums.TryGetValue(diskId, out int seq) ? seq : 0;
 
+        // Marks a disk as modified during an operation that edits disk.Items directly instead of
+        // going through InsertItem/ExtractItem (duplicate selling removes chosen stacks itself), so
+        // EndModificationTrackingWithDeltas includes it in the delta broadcast.
+        public void MarkDiskModified(Guid diskId) => _modifiedTracker?.Add(diskId);
+
         //Increment and return the new sequence number for a disk.
         public int IncrementDiskSeqNum(Guid diskId)
         {

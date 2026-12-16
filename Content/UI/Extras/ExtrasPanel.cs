@@ -6,7 +6,9 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.GameContent;
 using Terraria.ID;
+using Terraria.ModLoader;
 using Terraria.UI;
+using TerraStorage.Systems;
 
 namespace TerraStorage.Content.UI.Extras
 {
@@ -14,14 +16,17 @@ namespace TerraStorage.Content.UI.Extras
     // storage network. Uses the shared UIControls (square checkbox, stepper, action button) so it
     // matches the Crafting tab and the rest of the Terminal UI.
     // Feature contributed by FallenStar (github.com/FallenStar08), merged from the standalone
-    // Requisition Extras addon.
+    // Requisition Extras addon. In multiplayer the server performs the sale and pays the coins;
+    // this panel only sends the chosen options and displays the server's report.
     public sealed class ExtrasPanel : UIElement
     {
         private readonly Func<IReadOnlyList<Guid>> _getDiskIds;
+        private readonly Func<int> _getTerminalId;
         private readonly Action _refresh;
 
         private readonly SellOptions _options = new();
         private string _report = "";
+        private int _lastServerResultVersion;
 
         private static readonly SellMode[] Modes =
         {
@@ -38,10 +43,39 @@ namespace TerraStorage.Content.UI.Extras
         private readonly Rectangle[] _catRects = new Rectangle[4];
         private Rectangle _decRect, _incRect, _numRect, _sellRect;
 
-        public ExtrasPanel(Func<IReadOnlyList<Guid>> getDiskIds, Action refresh)
+        public ExtrasPanel(Func<IReadOnlyList<Guid>> getDiskIds, Func<int> getTerminalId, Action refresh)
         {
             _getDiskIds = getDiskIds;
+            _getTerminalId = getTerminalId;
             _refresh = refresh;
+            _lastServerResultVersion = DuplicateSellService.ServerResultVersion;
+        }
+
+        public override void Update(GameTime gameTime)
+        {
+            base.Update(gameTime);
+
+            int version = DuplicateSellService.ServerResultVersion;
+            if (version == _lastServerResultVersion)
+                return;
+            _lastServerResultVersion = version;
+
+            if (!DuplicateSellService.LastServerSuccess)
+            {
+                _report = "Sell Duplicates was refused.";
+                return;
+            }
+
+            int sold = DuplicateSellService.LastServerItemsSold;
+            if (sold == 0)
+                _report = "No duplicate equipment found in the included categories.";
+            else
+            {
+                _refresh?.Invoke();
+                _report = $"Sold {sold} item(s) for "
+                    + DuplicateSellService.FormatCoins(DuplicateSellService.LastServerEarnedCopper) + ".";
+            }
+            SoundEngine.PlaySound(SoundID.Grab);
         }
 
         public override void LeftClick(UIMouseEvent evt)
@@ -81,10 +115,19 @@ namespace TerraStorage.Content.UI.Extras
 
         private void DoSell()
         {
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+            {
+                var mod = ModLoader.GetMod("TerraStorage");
+                NetworkHandler.SendSellDuplicatesRequest(mod, _getTerminalId?.Invoke() ?? -1,
+                    _options, StoragePlayerSystem.Local?.FavoritedItems);
+                _report = "Selling duplicates...";
+                return;
+            }
+
             var report = DuplicateSellService.Execute(_getDiskIds(), _options);
 
             if (report.BlockedMultiplayer)
-                _report = "Sell Duplicates is single-player only.";
+                _report = "Sell Duplicates requires the server.";
             else if (report.ItemsSold == 0)
                 _report = "No duplicate equipment found in the included categories.";
             else

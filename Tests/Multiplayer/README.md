@@ -13,6 +13,13 @@ It exercises:
 5. A unique-item withdrawal whose delta exceeds the packet limit (falls back to chunked full sync).
 6. Defragment merging pre-fragmented duplicate stacks within one disk.
 7. Depositing the same item at two different times (10 then 12 Stone) stays one stack.
+8. Sell Duplicates: the server removes the spare copies, pays the coins to the requesting client, and both clients see the result.
+9. Fill Stations: the Crafting Core pulls a missing station (Furnace) from storage and both clients receive the Core update.
+10. Unlock Chests From Storage: a locked chest near the Core is unlocked and its key extracted from the network, synced to both clients.
+11. Smart Overflow: a server-authoritative overflow deposit lands in storage and both clients see it.
+12. Research sync and duplication (Journey gate exercised): client research state reaches the server and the server grants a full stack.
+13. Research from storage: the server extracts the remaining copies and the client's research progress updates.
+14. Research as free ingredients: a recipe whose only ingredient is researched (and absent from storage) crafts server-side.
 
 Run from the repository root:
 

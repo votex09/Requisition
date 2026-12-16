@@ -36,14 +36,14 @@ After opening a Terminal, hovering any item anywhere shows how many are in stora
 [h2]Utilities & Extras[/h2]
 Features contributed by [b]FallenStar[/b], adapted from the standalone [b]Requisition Extras[/b] addon (github.com/FallenStar08), plus Journey Mode research integration. Each can be turned off in the mod config (Mods → Requisition → Config):
 [list]
-[*] [b]Sell Duplicates[/b] — a Utilities tab in the Terminal that sells spare copies of unstackable gear from your network. Favorited items and unique per-instance items are never sold. A [b]Sell Value (%)[/b] setting controls payout (default 20%; 50% matches selling to an NPC). Multiplayer selling is not yet supported.
-[*] [b]Smart Overflow[/b] — when your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal (single-player)
+[*] [b]Sell Duplicates[/b] — a Utilities tab in the Terminal that sells spare copies of unstackable gear from your network. Favorited items and unique per-instance items are never sold. A [b]Sell Value (%)[/b] setting controls payout (default 20%; 50% matches selling to an NPC). In multiplayer the server performs the sale and pays the coins.
+[*] [b]Smart Overflow[/b] — when your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal
 [*] [b]Live Remote Terminal Tooltip[/b] — hovering a bound Remote Terminal shows its Terminal coordinates and the network's live used/total capacity
-[*] [b]Unlock Chests From Storage[/b] — open a locked chest using a key held in your network while carrying a bound Remote Terminal (single-player; optional chat message)
+[*] [b]Unlock Chests From Storage[/b] — open a locked chest using a key held in your network while carrying a bound Remote Terminal (optional chat message)
 [*] [b]Fishing & Pets Filters[/b] — optional extra category filter buttons in the storage and crafting views
-[*] [b]Fill Stations from Storage[/b] — optional button on the Crafting Core that pulls the crafting stations your recipes still need out of your storage network (single-player; off by default)
-[*] [b]Research Tab[/b] (Journey Mode, off by default) — lists everything you have researched and spawns unlimited copies; greyed items can be finished off by feeding copies from your storage network (single-player)
-[*] [b]Research as Free Ingredients[/b] (Journey Mode, off by default) — in the Crafting tab, researched items count as unlimited ingredients, so recipes needing them craft without physical stock (single-player)
+[*] [b]Fill Stations from Storage[/b] — optional button on the Crafting Core that pulls the crafting stations your recipes still need out of your storage network (off by default)
+[*] [b]Research Tab[/b] (Journey Mode, off by default) — lists everything you have researched and spawns unlimited copies; greyed items can be finished off by feeding copies from your storage network
+[*] [b]Research as Free Ingredients[/b] (Journey Mode, off by default) — in the Crafting tab, researched items count as unlimited ingredients, so recipes needing them craft without physical stock
 [/list]
 
 [h2]Crafting Core[/h2]
@@ -89,7 +89,7 @@ A searchable catalog of every item and NPC in the game (vanilla + mods). Press t
 [/list]
 
 [h2]Multiplayer[/h2]
-Fully multiplayer-compatible. Storage operations are server-authoritative: packets name the Terminal being used, the server re-checks reach, stations, conditions and materials, and clients receive sequence-checked disk deltas with automatic full-resync fallback. Several Extras features — Smart Overflow, network-key chest unlock, Fill Stations, duplicate selling, and Research — are single-player only for now.
+Fully multiplayer-compatible. Storage operations are server-authoritative: packets name the Terminal being used, the server re-checks reach, stations, conditions and materials, and clients receive sequence-checked disk deltas with automatic full-resync fallback. All Extras features work in multiplayer too: selling duplicates, Smart Overflow, unlocking chests from storage, Fill Stations, the Research tab and research-as-free-ingredients are validated and applied by the server (Journey Mode research progress is synced from each player to the server).
 
 [h2]Mod Compatibility[/h2]
 [list]

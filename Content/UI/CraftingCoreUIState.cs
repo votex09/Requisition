@@ -32,6 +32,8 @@ namespace TerraStorage.Content.UI
         private bool _prevMouseLeft;
 
         // "Fill stations from storage" button (P5). Only shown when the feature is enabled.
+        // In multiplayer the click sends a request to the server, which performs the fill and
+        // replies with the inserted count.
         private bool _showFillButton;
         private Rectangle _fillRect;
 
@@ -171,6 +173,13 @@ namespace TerraStorage.Content.UI
 
                     if (_showFillButton && _fillRect.Contains(Main.MouseScreen.ToPoint()))
                     {
+                        if (Main.netMode == NetmodeID.MultiplayerClient)
+                        {
+                            NetworkHandler.SendFillStationsRequest(
+                                ModLoader.GetMod("TerraStorage"), _entity.ID);
+                            return;
+                        }
+
                         int n = StationAutoPopulateService.Execute(_entity);
                         Main.NewText(n > 0
                             ? Language.GetTextValue("Mods.TerraStorage.UI.CraftingCore.FillStationsDone", n)

@@ -29,8 +29,8 @@ namespace TerraStorage
         [Header("Utilities")]
 
         // Utilities features merged from the standalone "Requisition Extras" addon by FallenStar
-        // (github.com/FallenStar08). These mutate shared world state or the
-        // economy, so they are server-authoritative; the pure-UX Extras toggles stay client-side.
+        // (github.com/FallenStar08). These mutate shared world state or the economy, so they are
+        // server-authoritative in multiplayer; the pure-UX Extras toggles stay client-side.
         [DefaultValue(true)]
         public bool EnableSellDuplicatesTab { get; set; }
 
@@ -56,14 +56,17 @@ namespace TerraStorage
 
         // Journey Mode research duplication via the Research Disk. Cheat-like (spawns items from
         // nothing), so it is off by default and, unlike the Utilities toggles, also needs a Journey
-        // Mode world and single-player before the tab appears (see ResearchRule.TabVisible).
+        // Mode world before the tab appears (see ResearchRule.TabVisible). Works in single-player
+        // and multiplayer; in multiplayer the server grants each duplicated item from the player's
+        // synced research state.
         [DefaultValue(false)]
         public bool EnableResearchDuplication { get; set; }
 
         // Journey Mode research-as-free-ingredients: the Crafting tab treats researched items as
         // unlimited ingredients, spawning them to cover a shortfall instead of requiring physical
-        // stock. Needs EnableResearchDuplication, Journey Mode and single-player to take effect. Off
-        // by default (it changes core crafting and can spawn items from nothing).
+        // stock. Needs EnableResearchDuplication and Journey Mode to take effect, in single-player
+        // and multiplayer. Off by default (it changes core crafting and can spawn items from
+        // nothing).
         [DefaultValue(false)]
         public bool EnableResearchCrafting { get; set; }
     }

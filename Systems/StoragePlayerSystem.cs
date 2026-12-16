@@ -24,6 +24,39 @@ namespace TerraStorage.Systems
         private readonly HashSet<(int type, int prefix)> _favoritedItems = new();
         private readonly HashSet<int> _favoritedRecipes = new();
         private bool _starterGiven;
+        private int _lastSyncedResearchEdit = int.MinValue;
+        private HashSet<int> _serverResearchedTypes = new();
+
+        public IEnumerable<(int type, int prefix)> FavoritedItems => _favoritedItems;
+
+        // Server-side mirror of the local player's completed Journey Mode research, kept up to date
+        // by ResearchSync packets from that client. Used to validate duplication requests and to
+        // resolve research-as-free-ingredients for the requesting player on the server.
+        public HashSet<int> ServerResearchedTypes => _serverResearchedTypes;
+
+        public void ReplaceServerResearchedTypes(IEnumerable<int> types)
+            => _serverResearchedTypes = types != null ? new HashSet<int>(types) : new HashSet<int>();
+
+        public void AddServerResearchedType(int type) => _serverResearchedTypes.Add(type);
+
+        public void SendResearchSyncIfChanged(bool force = false)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient || Player == null || Player.whoAmI != Main.myPlayer)
+                return;
+
+            var sacrifices = Player.creativeTracker?.ItemSacrifices;
+            if (sacrifices == null)
+                return;
+
+            int editId = sacrifices.LastEditId;
+            if (!force && editId == _lastSyncedResearchEdit)
+                return;
+            _lastSyncedResearchEdit = editId;
+
+            var types = new List<int>();
+            sacrifices.FillListOfItemsThatCanBeObtainedInfinitely(types);
+            NetworkHandler.SendResearchSync(ModLoader.GetMod("TerraStorage"), types);
+        }
 
         // Reverse lookup: Recipe reference → recipe index. Built lazily, avoids O(n)
         // Array.IndexOf scans in IsRecipeFavorited/ToggleRecipeFavorite.
@@ -156,6 +189,9 @@ namespace TerraStorage.Systems
 
         public override void OnEnterWorld()
         {
+            _lastSyncedResearchEdit = int.MinValue;
+            _serverResearchedTypes.Clear();
+
             if (_starterGiven || !RequisitionConfig.Instance.QuickStarterPack)
                 return;
 
@@ -165,6 +201,19 @@ namespace TerraStorage.Systems
             Player.QuickSpawnItem(Player.GetSource_GiftOrReward(), ModContent.ItemType<CraftingCoreItem>());
             Player.QuickSpawnItem(Player.GetSource_GiftOrReward(), ModContent.ItemType<DriveBayItem>());
             Player.QuickSpawnItem(Player.GetSource_GiftOrReward(), ModContent.ItemType<StorageDiskTier2>());
+        }
+
+        public override void PostUpdate()
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient
+                || Player == null || Player.whoAmI != Main.myPlayer
+                || !Main.GameModeInfo.IsJourneyMode)
+                return;
+
+            // Journey Mode research is per-player and saved on the client, so the server only knows
+            // it when this client reports it. One packet on world enter and one whenever vanilla or
+            // our own research changes.
+            SendResearchSyncIfChanged();
         }
 
         //Whether the Crafting Tree auto-minimizes on middle-click recipe selection.

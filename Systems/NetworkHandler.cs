@@ -2,15 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
 using Terraria.DataStructures;
+using Terraria.GameContent.Creative;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using TerraStorage.Common;
 using TerraStorage.Content.Items;
 using TerraStorage.Content.Tiles;
+using TerraStorage.Content.UI.Extras;
 using TerraStorage.Helpers;
 
 namespace TerraStorage.Systems
@@ -68,6 +72,21 @@ namespace TerraStorage.Systems
         //Server → requester: a craft actually executed, so the client can give success feedback
         //(the request being sent only proves the packet left, not that the craft happened).
         CraftCompleted,
+
+        // ─── Extras (all server-authoritative) ─────────────────────────
+        SellDuplicatesRequest,
+        SellDuplicatesResult,
+        OverflowDepositRequest,
+        OverflowDepositResult,
+        FillStationsRequest,
+        FillStationsResult,
+        NetworkKeyUnlockRequest,
+        NetworkKeyUnlockResult,
+        ResearchSync,
+        ResearchSpawnRequest,
+        ResearchSpawnResult,
+        ResearchFromStorageRequest,
+        ResearchFromStorageResult,
     }
 
     // Sends and receives all Requisition network packets.
@@ -167,6 +186,45 @@ namespace TerraStorage.Systems
                     break;
                 case PacketType.CraftCompleted:
                     HandleCraftCompleted(reader);
+                    break;
+                case PacketType.SellDuplicatesRequest:
+                    HandleSellDuplicatesRequest(mod, reader, whoAmI);
+                    break;
+                case PacketType.SellDuplicatesResult:
+                    HandleSellDuplicatesResult(reader);
+                    break;
+                case PacketType.OverflowDepositRequest:
+                    HandleOverflowDepositRequest(mod, reader, whoAmI);
+                    break;
+                case PacketType.OverflowDepositResult:
+                    HandleOverflowDepositResult(reader);
+                    break;
+                case PacketType.FillStationsRequest:
+                    HandleFillStationsRequest(mod, reader, whoAmI);
+                    break;
+                case PacketType.FillStationsResult:
+                    HandleFillStationsResult(reader);
+                    break;
+                case PacketType.NetworkKeyUnlockRequest:
+                    HandleNetworkKeyUnlockRequest(mod, reader, whoAmI);
+                    break;
+                case PacketType.NetworkKeyUnlockResult:
+                    HandleNetworkKeyUnlockResult(reader);
+                    break;
+                case PacketType.ResearchSync:
+                    HandleResearchSync(reader, whoAmI);
+                    break;
+                case PacketType.ResearchSpawnRequest:
+                    HandleResearchSpawnRequest(mod, reader, whoAmI);
+                    break;
+                case PacketType.ResearchSpawnResult:
+                    HandleResearchSpawnResult(reader);
+                    break;
+                case PacketType.ResearchFromStorageRequest:
+                    HandleResearchFromStorageRequest(mod, reader, whoAmI);
+                    break;
+                case PacketType.ResearchFromStorageResult:
+                    HandleResearchFromStorageResult(reader);
                     break;
             }
         }
@@ -829,7 +887,7 @@ namespace TerraStorage.Systems
         // overwriting an unrelated cursor stack or discarding a leftover. Anything that still does
         // not fit waits in a client-side queue and is retried as room appears, so a withdrawal
         // result arriving while the cursor/inventory is occupied can no longer destroy the item.
-        private static void DeliverItemToLocalPlayer(Item item, bool preferInventory)
+        internal static void DeliverItemToLocalPlayer(Item item, bool preferInventory)
         {
             if (item == null || item.IsAir)
                 return;
@@ -961,6 +1019,11 @@ namespace TerraStorage.Systems
             if (Main.netMode != NetmodeID.Server)
                 return;
 
+            var previousResearchHook = RecipeResolver.ResearchedItemTypes;
+            RecipeResolver.ResearchedItemTypes = () =>
+                RecipeCacheSystem.ResearchedTypesForPlayer(Main.player[whoAmI]);
+            try
+            {
             if (!TryResolveOperableTerminal(mod, whoAmI, terminalEntityId, out var terminal, out var diskIds))
                 return;
 
@@ -1027,6 +1090,11 @@ namespace TerraStorage.Systems
             }
 
             EndTrackingAndRespond(mod, whoAmI, craftFailure, diskIds);
+            }
+            finally
+            {
+                RecipeResolver.ResearchedItemTypes = previousResearchHook;
+            }
         }
 
         private static void SendCraftCompleted(Mod mod, int toClient)
@@ -1551,6 +1619,11 @@ namespace TerraStorage.Systems
 
             if (Main.netMode != NetmodeID.Server) return;
 
+            var previousResearchHook = RecipeResolver.ResearchedItemTypes;
+            RecipeResolver.ResearchedItemTypes = () =>
+                RecipeCacheSystem.ResearchedTypesForPlayer(Main.player[whoAmI]);
+            try
+            {
             // Upgrading is reached from the Terminal's Disks tab, not from the bay, so the sender is
             // authorized against the Terminal — which is also the network the panel counted the
             // materials against. Paying out of the bay's own network, as this used to, spent disks
@@ -1623,6 +1696,11 @@ namespace TerraStorage.Systems
             // Sync the bay slots and disk data to all clients.
             SendSyncDriveBay(mod, bay);
             EndTrackingAndBroadcast(mod);
+            }
+            finally
+            {
+                RecipeResolver.ResearchedItemTypes = previousResearchHook;
+            }
         }
 
         public static void SendSyncDriveBay(Mod mod, DriveBayEntity bay, int toClient = -1)
@@ -1679,7 +1757,7 @@ namespace TerraStorage.Systems
         // ─── Sync Dispatch ──────────────────────────────────────────────
 
         // Server → specific client: "put this item in your inventory."
-        private static void SendGiveItemToClient(Mod mod, int toClient, Item item)
+        internal static void SendGiveItemToClient(Mod mod, int toClient, Item item)
         {
             var packet = mod.GetPacket();
             packet.Write((byte)PacketType.GiveItemToClient);
@@ -2357,6 +2435,650 @@ namespace TerraStorage.Systems
                     player.inventory[slotIdx].TurnToAir();
                 else
                     player.inventory[slotIdx].stack = newStack;
+            }
+        }
+
+        // ─── Extras: Sell Duplicates ────────────────────────────────────
+
+        public static void SendSellDuplicatesRequest(Mod mod, int terminalEntityId, SellOptions options,
+            IEnumerable<(int type, int prefix)> favorites)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            options ??= new SellOptions();
+            var favList = new List<(int type, int prefix)>();
+            if (favorites != null)
+                foreach (var fav in favorites)
+                {
+                    favList.Add(fav);
+                    if (favList.Count >= 4096)
+                        break;
+                }
+
+            byte mask = 0;
+            foreach (EquipmentCategory c in options.Included)
+            {
+                int bit = (int)c;
+                if (bit >= 0 && bit < 8)
+                    mask |= (byte)(1 << bit);
+            }
+
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.SellDuplicatesRequest);
+            packet.Write(terminalEntityId);
+            packet.Write((byte)options.Mode);
+            packet.Write(Math.Clamp(options.KeepCount, 1, 99));
+            packet.Write(mask);
+            packet.Write((ushort)favList.Count);
+            foreach (var (type, prefix) in favList)
+            {
+                packet.Write(type);
+                packet.Write(prefix);
+            }
+            packet.Send();
+        }
+
+        private static void HandleSellDuplicatesRequest(Mod mod, BinaryReader reader, int whoAmI)
+        {
+            int terminalEntityId = reader.ReadInt32();
+            byte modeByte = reader.ReadByte();
+            int keepCount = reader.ReadInt32();
+            byte includeMask = reader.ReadByte();
+            ushort favCount = reader.ReadUInt16();
+
+            if (!WireCount.FitsInOnePacket(favCount, 8))
+                return;
+
+            var favorites = new HashSet<(int type, int prefix)>();
+            for (int i = 0; i < favCount; i++)
+                favorites.Add((reader.ReadInt32(), reader.ReadInt32()));
+
+            if (Main.netMode != NetmodeID.Server)
+                return;
+
+            if (RequisitionConfig.Instance?.EnableSellDuplicatesTab != true
+                || modeByte > (byte)SellMode.ExactMatchesOnly)
+            {
+                SendSellDuplicatesResult(mod, whoAmI, false, 0, 0);
+                return;
+            }
+
+            if (!TryResolveOperableTerminal(mod, whoAmI, terminalEntityId, out _, out var diskIds))
+            {
+                SendSellDuplicatesResult(mod, whoAmI, false, 0, 0);
+                return;
+            }
+
+            var options = new SellOptions
+            {
+                Mode = (SellMode)modeByte,
+                KeepCount = Math.Clamp(keepCount, 1, 99),
+            };
+            options.Included.Clear();
+            foreach (EquipmentCategory c in Enum.GetValues<EquipmentCategory>())
+                if ((includeMask & (1 << (int)c)) != 0)
+                    options.Included.Add(c);
+
+            var sys = StorageWorldSystem.Instance;
+            sys.BeginModificationTracking(diskIds);
+            var report = DuplicateSellService.ExecuteAuthoritative(diskIds, options,
+                (type, prefix) => favorites.Contains((type, prefix)));
+
+            if (report.ItemsSold > 0)
+            {
+                sys.BumpStorageVersion();
+                BackupSystem.MarkDirty();
+            }
+
+            EndTrackingAndRespond(mod, whoAmI, StorageOperationFailure.None, diskIds);
+
+            if (report.ItemsSold > 0)
+                DuplicateSellService.GiveCoinsToClient(mod, whoAmI, report.EarnedCopper);
+
+            SendSellDuplicatesResult(mod, whoAmI, true, report.ItemsSold, report.EarnedCopper);
+        }
+
+        private static void SendSellDuplicatesResult(Mod mod, int toClient, bool success,
+            int itemsSold, long earnedCopper)
+        {
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.SellDuplicatesResult);
+            packet.Write(success);
+            packet.Write(itemsSold);
+            packet.Write(earnedCopper);
+            packet.Send(toClient);
+        }
+
+        private static void HandleSellDuplicatesResult(BinaryReader reader)
+        {
+            bool success = reader.ReadBoolean();
+            int itemsSold = reader.ReadInt32();
+            long earnedCopper = reader.ReadInt64();
+
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            DuplicateSellService.ApplyServerResult(success, itemsSold, earnedCopper);
+        }
+
+        // ─── Extras: Smart Overflow ─────────────────────────────────────
+
+        public static void SendOverflowDepositRequest(Mod mod, int terminalEntityId, Item item)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient || item == null || item.IsAir)
+                return;
+
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.OverflowDepositRequest);
+            packet.Write(terminalEntityId);
+            ItemIO.Send(item, packet, true);
+            packet.Send();
+        }
+
+        private static void HandleOverflowDepositRequest(Mod mod, BinaryReader reader, int whoAmI)
+        {
+            int terminalEntityId = reader.ReadInt32();
+            var item = ItemIO.Receive(reader, true);
+
+            if (Main.netMode != NetmodeID.Server)
+                return;
+
+            int offered = item?.stack ?? 0;
+            if (item == null || item.IsAir || offered <= 0)
+                return;
+            int originalType = item.type;
+
+            if (RequisitionConfig.Instance?.EnableSmartOverflow != true)
+            {
+                SendOverflowDepositResult(mod, whoAmI, originalType, offered, 0, item);
+                return;
+            }
+
+            if (!TryResolveOperableTerminal(mod, whoAmI, terminalEntityId, out _, out var diskIds))
+            {
+                SendOverflowDepositResult(mod, whoAmI, originalType, offered, 0, item);
+                return;
+            }
+
+            var sys = StorageWorldSystem.Instance;
+            sys.BeginModificationTracking(diskIds);
+            int leftover = sys.InsertItem(diskIds, item);
+            int stored = offered - leftover;
+
+            if (leftover <= 0)
+                item.TurnToAir();
+            else
+                item.stack = leftover;
+
+            var (_, deltas, needsFullSync) = sys.EndModificationTrackingWithDeltas();
+            if (deltas.Count > 0)
+                BroadcastDiskDeltas(mod, deltas);
+            if (needsFullSync.Count > 0)
+                BroadcastFullSyncFor(mod, needsFullSync);
+
+            SendOverflowDepositResult(mod, whoAmI, originalType, offered, stored, item);
+        }
+
+        private static void SendOverflowDepositResult(Mod mod, int toClient, int itemType,
+            int offered, int stored, Item leftover)
+        {
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.OverflowDepositResult);
+            packet.Write(itemType);
+            packet.Write(offered);
+            packet.Write(stored);
+            ItemIO.Send(leftover ?? new Item(), packet, true);
+            packet.Send(toClient);
+        }
+
+        private static void HandleOverflowDepositResult(BinaryReader reader)
+        {
+            int itemType = reader.ReadInt32();
+            int offered = reader.ReadInt32();
+            int stored = reader.ReadInt32();
+            var leftover = ItemIO.Receive(reader, true);
+
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            Main.LocalPlayer.GetModPlayer<StorageOverflowPlayer>()
+                .HandleOverflowResult(itemType, offered, stored, leftover);
+        }
+
+        // ─── Extras: Fill Stations from Storage ─────────────────────────
+
+        public static void SendFillStationsRequest(Mod mod, int coreEntityId)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.FillStationsRequest);
+            packet.Write(coreEntityId);
+            packet.Send();
+        }
+
+        private static void HandleFillStationsRequest(Mod mod, BinaryReader reader, int whoAmI)
+        {
+            int coreEntityId = reader.ReadInt32();
+            if (Main.netMode != NetmodeID.Server)
+                return;
+
+            if (!TileEntity.ByID.TryGetValue(coreEntityId, out var entity)
+                || entity is not CraftingCoreEntity core)
+            {
+                RefuseOperation(mod, whoAmI, StorageOperationFailure.CraftingCoreNotFound);
+                return;
+            }
+
+            if (!SenderIsAtBlock(whoAmI, core.Position))
+            {
+                RefuseOperation(mod, whoAmI, StorageOperationFailure.NotAtCraftingCore);
+                return;
+            }
+
+            var player = GetActiveSender(whoAmI);
+            if (player == null)
+                return;
+
+            var diskIds = StationAutoPopulateService.FindCarriedNetwork(player);
+            if (diskIds == null || diskIds.Count == 0)
+                diskIds = StationAutoPopulateService.FindNearestTerminalNetwork(core);
+            if (diskIds == null || diskIds.Count == 0)
+            {
+                RefuseOperation(mod, whoAmI, StorageOperationFailure.NoStorageConnected);
+                return;
+            }
+
+            var sys = StorageWorldSystem.Instance;
+            sys.BeginModificationTracking(diskIds);
+            int inserted = StationAutoPopulateService.ExecuteForNetwork(core, diskIds);
+            SendSyncCraftingCore(mod, core);
+            EndTrackingAndRespond(mod, whoAmI, StorageOperationFailure.None, diskIds);
+
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.FillStationsResult);
+            packet.Write(inserted);
+            packet.Send(whoAmI);
+        }
+
+        private static void HandleFillStationsResult(BinaryReader reader)
+        {
+            int inserted = reader.ReadInt32();
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            Main.NewText(inserted > 0
+                ? Language.GetTextValue("Mods.TerraStorage.UI.CraftingCore.FillStationsDone", inserted)
+                : Language.GetTextValue("Mods.TerraStorage.UI.CraftingCore.FillStationsNone"),
+                150, 200, 255);
+        }
+
+        // ─── Extras: Unlock Chests from Storage ─────────────────────────
+
+        public static void SendNetworkKeyUnlockRequest(Mod mod, int left, int top)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.NetworkKeyUnlockRequest);
+            packet.Write(left);
+            packet.Write(top);
+            packet.Send();
+        }
+
+        private static void HandleNetworkKeyUnlockRequest(Mod mod, BinaryReader reader, int whoAmI)
+        {
+            int left = reader.ReadInt32();
+            int top = reader.ReadInt32();
+            if (Main.netMode != NetmodeID.Server)
+                return;
+
+            if (RequisitionConfig.Instance?.EnableNetworkKeyUnlock != true)
+                return;
+
+            if (!WorldGen.InWorld(left, top, 2))
+                return;
+
+            var tile = Main.tile[left, top];
+            if (tile == null)
+                return;
+            int type = tile.TileType;
+            if (!NetworkKeyUnlockGlobalTile.IsContainerType(type)
+                || !NetworkKeyUnlockGlobalTile.IsLockedChest(left, top, type))
+                return;
+
+            var player = GetActiveSender(whoAmI);
+            if (player == null)
+                return;
+
+            bool inRange = false;
+            for (int dx = 0; dx < 2 && !inRange; dx++)
+                for (int dy = 0; dy < 2; dy++)
+                    if (player.IsInTileInteractionRange(left + dx, top + dy, TileReachCheckSettings.Simple))
+                    {
+                        inRange = true;
+                        break;
+                    }
+            if (!inRange)
+                return;
+
+            int requiredKey = NetworkKeyUnlockGlobalTile.GetRequiredKey(tile, type);
+            if (requiredKey <= ItemID.None || player.HasItem(requiredKey))
+                return;
+
+            var diskIds = NetworkKeyUnlockGlobalTile.FindNetworkHoldingKey(player, requiredKey);
+            if (diskIds == null)
+            {
+                SendNetworkKeyUnlockResult(mod, whoAmI, false, requiredKey, left, top);
+                return;
+            }
+
+            var sys = StorageWorldSystem.Instance;
+            sys.BeginModificationTracking(diskIds);
+            if (!Chest.Unlock(left, top))
+            {
+                EndTrackingAndRespond(mod, whoAmI, StorageOperationFailure.None, diskIds);
+                SendNetworkKeyUnlockResult(mod, whoAmI, false, requiredKey, left, top);
+                return;
+            }
+
+            if (NetworkKeyUnlockGlobalTile.IsKeyConsumed(requiredKey))
+                sys.ExtractItem(diskIds, requiredKey, 1);
+
+            EndTrackingAndRespond(mod, whoAmI, StorageOperationFailure.None, diskIds);
+            NetMessage.SendTileSquare(-1, left, top, 2, 2);
+            SendNetworkKeyUnlockResult(mod, whoAmI, true, requiredKey, left, top);
+        }
+
+        private static void SendNetworkKeyUnlockResult(Mod mod, int toClient, bool success,
+            int keyType, int left, int top)
+        {
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.NetworkKeyUnlockResult);
+            packet.Write(success);
+            packet.Write(keyType);
+            packet.Write(left);
+            packet.Write(top);
+            packet.Send(toClient);
+        }
+
+        private static void HandleNetworkKeyUnlockResult(BinaryReader reader)
+        {
+            bool success = reader.ReadBoolean();
+            int keyType = reader.ReadInt32();
+            int left = reader.ReadInt32();
+            int top = reader.ReadInt32();
+
+            if (Main.netMode != NetmodeID.MultiplayerClient || !success)
+                return;
+
+            if (RequisitionClientConfig.Instance?.EnableChestUnlockMessages == true)
+                Main.NewText($"Unlocked with {Lang.GetItemNameValue(keyType)} from storage.",
+                    new Color(150, 200, 255));
+            SoundEngine.PlaySound(SoundID.Unlock, new Microsoft.Xna.Framework.Vector2((left + 1) * 16f, (top + 1) * 16f));
+        }
+
+        // ─── Extras: Research State Sync ────────────────────────────────
+
+        public static void SendResearchSync(Mod mod, IReadOnlyList<int> researchedTypes)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            int count = researchedTypes?.Count ?? 0;
+            if (count > ushort.MaxValue || !WireCount.FitsInOnePacket(count, 4))
+                return;
+
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.ResearchSync);
+            packet.Write((ushort)count);
+            for (int i = 0; i < count; i++)
+                packet.Write(researchedTypes[i]);
+            packet.Send();
+        }
+
+        private static void HandleResearchSync(BinaryReader reader, int whoAmI)
+        {
+            int count = reader.ReadUInt16();
+            if (!WireCount.FitsInOnePacket(count, 4))
+                return;
+
+            var types = new List<int>(count);
+            for (int i = 0; i < count; i++)
+            {
+                int type = reader.ReadInt32();
+                if (type > 0 && type < ItemLoader.ItemCount)
+                    types.Add(type);
+            }
+
+            if (Main.netMode != NetmodeID.Server)
+                return;
+
+            var player = GetActiveSender(whoAmI);
+            if (player == null)
+                return;
+
+            player.GetModPlayer<StoragePlayerSystem>().ReplaceServerResearchedTypes(types);
+        }
+
+        // ─── Extras: Research Duplication ───────────────────────────────
+
+        public static void SendResearchSpawnRequest(Mod mod, int itemType, bool fullStack, bool toCursor)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.ResearchSpawnRequest);
+            packet.Write(itemType);
+            packet.Write(fullStack);
+            packet.Write(toCursor);
+            packet.Send();
+        }
+
+        private static void HandleResearchSpawnRequest(Mod mod, BinaryReader reader, int whoAmI)
+        {
+            int itemType = reader.ReadInt32();
+            bool fullStack = reader.ReadBoolean();
+            bool toCursor = reader.ReadBoolean();
+
+            if (Main.netMode != NetmodeID.Server)
+                return;
+
+            var cfg = RequisitionConfig.Instance;
+            if (cfg == null || !cfg.EnableResearchDuplication || !Main.GameModeInfo.IsJourneyMode)
+            {
+                SendResearchSpawnResult(mod, whoAmI, false, toCursor, null);
+                return;
+            }
+
+            if (itemType <= 0 || itemType >= ItemLoader.ItemCount)
+            {
+                SendResearchSpawnResult(mod, whoAmI, false, toCursor, null);
+                return;
+            }
+
+            var player = GetActiveSender(whoAmI);
+            if (player == null)
+                return;
+
+            var researched = player.GetModPlayer<StoragePlayerSystem>().ServerResearchedTypes;
+            var catalog = CreativeItemSacrificesCatalog.Instance;
+            if (researched == null || !researched.Contains(itemType)
+                || catalog == null
+                || !catalog.SacrificeCountNeededByItemId.TryGetValue(itemType, out int needed)
+                || needed <= 0)
+            {
+                SendResearchSpawnResult(mod, whoAmI, false, toCursor, null);
+                return;
+            }
+
+            var item = new Item();
+            item.SetDefaults(itemType);
+            if (item.IsAir || item.type != itemType)
+            {
+                SendResearchSpawnResult(mod, whoAmI, false, toCursor, null);
+                return;
+            }
+
+            int count = ResearchRule.StackToSpawn(fullStack ? item.maxStack : 1, item.maxStack);
+            if (count <= 0)
+            {
+                SendResearchSpawnResult(mod, whoAmI, false, toCursor, null);
+                return;
+            }
+
+            item.stack = count;
+            SendResearchSpawnResult(mod, whoAmI, true, toCursor, item);
+        }
+
+        private static void SendResearchSpawnResult(Mod mod, int toClient, bool success,
+            bool toCursor, Item item)
+        {
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.ResearchSpawnResult);
+            packet.Write(success);
+            packet.Write(toCursor);
+            ItemIO.Send(item ?? new Item(), packet, true);
+            packet.Send(toClient);
+        }
+
+        private static void HandleResearchSpawnResult(BinaryReader reader)
+        {
+            bool success = reader.ReadBoolean();
+            bool toCursor = reader.ReadBoolean();
+            var item = ItemIO.Receive(reader, true);
+
+            if (Main.netMode != NetmodeID.MultiplayerClient || !success || item == null || item.IsAir)
+                return;
+
+            if (toCursor && (Main.mouseItem == null || Main.mouseItem.IsAir))
+                Main.mouseItem = item;
+            else
+                DeliverItemToLocalPlayer(item, preferInventory: true);
+            SoundEngine.PlaySound(SoundID.Grab);
+        }
+
+        // ─── Extras: Research from Storage ──────────────────────────────
+
+        public static void SendResearchFromStorageRequest(Mod mod, int terminalEntityId,
+            int itemType, int currentCount)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.ResearchFromStorageRequest);
+            packet.Write(terminalEntityId);
+            packet.Write(itemType);
+            packet.Write(currentCount);
+            packet.Send();
+        }
+
+        private static void HandleResearchFromStorageRequest(Mod mod, BinaryReader reader, int whoAmI)
+        {
+            int terminalEntityId = reader.ReadInt32();
+            int itemType = reader.ReadInt32();
+            int current = reader.ReadInt32();
+
+            if (Main.netMode != NetmodeID.Server)
+                return;
+
+            var cfg = RequisitionConfig.Instance;
+            var catalog = CreativeItemSacrificesCatalog.Instance;
+            if (cfg == null || !cfg.EnableResearchDuplication || !Main.GameModeInfo.IsJourneyMode
+                || catalog == null
+                || !catalog.TryGetSacrificeCountCapToUnlockInfiniteItems(itemType, out int needed)
+                || needed <= 0 || current < 0 || current >= needed)
+            {
+                SendResearchFromStorageResult(mod, whoAmI, false, 2, itemType, current);
+                return;
+            }
+
+            int remaining = ResearchProgressRule.Remaining(current, needed);
+            if (remaining <= 0)
+            {
+                SendResearchFromStorageResult(mod, whoAmI, false, 2, itemType, current);
+                return;
+            }
+
+            if (!TryResolveOperableTerminal(mod, whoAmI, terminalEntityId, out _, out var diskIds))
+            {
+                SendResearchFromStorageResult(mod, whoAmI, false, 3, itemType, current);
+                return;
+            }
+
+            var sys = StorageWorldSystem.Instance;
+            if (sys.CountItem(diskIds, itemType) < remaining)
+            {
+                SendResearchFromStorageResult(mod, whoAmI, false, 1, itemType, current);
+                return;
+            }
+
+            sys.BeginModificationTracking(diskIds);
+            Item extracted = sys.ExtractItem(diskIds, itemType, remaining);
+            if (extracted.IsAir || extracted.type != itemType || extracted.stack != remaining)
+            {
+                if (!extracted.IsAir)
+                    sys.InsertItem(diskIds, extracted);
+                EndTrackingAndRespond(mod, whoAmI, StorageOperationFailure.None, diskIds);
+                SendResearchFromStorageResult(mod, whoAmI, false, 1, itemType, current);
+                return;
+            }
+
+            int newCount = Math.Min(needed, current + remaining);
+            var player = GetActiveSender(whoAmI);
+            player?.GetModPlayer<StoragePlayerSystem>().AddServerResearchedType(itemType);
+            EndTrackingAndRespond(mod, whoAmI, StorageOperationFailure.None, diskIds);
+            SendResearchFromStorageResult(mod, whoAmI, true, 0, itemType, newCount);
+        }
+
+        private static void SendResearchFromStorageResult(Mod mod, int toClient, bool success,
+            byte reason, int itemType, int newCount)
+        {
+            var packet = mod.GetPacket();
+            packet.Write((byte)PacketType.ResearchFromStorageResult);
+            packet.Write(success);
+            packet.Write(reason);
+            packet.Write(itemType);
+            packet.Write(newCount);
+            packet.Send(toClient);
+        }
+
+        private static void HandleResearchFromStorageResult(BinaryReader reader)
+        {
+            bool success = reader.ReadBoolean();
+            byte reason = reader.ReadByte();
+            int itemType = reader.ReadInt32();
+            int newCount = reader.ReadInt32();
+
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+                return;
+
+            var sacrifices = Main.LocalPlayer?.creativeTracker?.ItemSacrifices;
+            if (success)
+            {
+                if (sacrifices != null)
+                {
+                    if (ContentSamples.ItemPersistentIdsByNetIds.TryGetValue(itemType, out string persistentId))
+                        sacrifices.SetSacrificeCountDirectly(persistentId, newCount);
+                    else
+                        sacrifices.RegisterItemSacrifice(itemType,
+                            Math.Max(0, newCount - sacrifices.GetSacrificeCount(itemType)));
+                }
+
+                SoundEngine.PlaySound(SoundID.Research);
+                Main.NewText(Language.GetTextValue("Mods.TerraStorage.UI.Research.Researched",
+                    Lang.GetItemNameValue(itemType)), new Color(144, 238, 144));
+                ResearchPanel.NotifyServerResearchChanged();
+            }
+            else if (reason == 1)
+            {
+                Main.NewText(Language.GetTextValue("Mods.TerraStorage.UI.Research.NotEnough",
+                    Lang.GetItemNameValue(itemType)), new Color(255, 165, 0));
             }
         }
 

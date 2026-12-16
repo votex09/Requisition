@@ -1068,7 +1068,7 @@ namespace TerraStorage.Content.UI.Elements
             // Research-as-free-ingredients: a researched item is unlimited for crafting, so fold it
             // into the availability pool (the resolver caps a draw at the need, so a huge figure is
             // safe) and remember which types are researched so the draw shows an infinity sign. The
-            // hook is null unless the feature is on (flag + Journey Mode + single-player).
+            // hook is null unless the feature is on (both research flags + Journey Mode).
             var researched = RecipeResolver.ResearchedItemTypes?.Invoke();
             if (researched != null)
                 foreach (int type in researched)

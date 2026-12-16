@@ -265,7 +265,7 @@ namespace TerraStorage.Content.UI
                 // Uses DisksContentY (not ContentY) so it sits right under the tabs - the Extras
                 // tab has no search/filter bars, so ContentY would leave a large empty gap.
                 float extrasHeight = _panelHeight - DisksContentY - 30f;
-                _extrasPanel = new ExtrasPanel(() => _connectedDiskIds, RefreshItems);
+                _extrasPanel = new ExtrasPanel(() => _connectedDiskIds, () => _terminal?.ID ?? -1, RefreshItems);
                 _extrasPanel.Width.Set(-20, 1f);
                 _extrasPanel.Height.Set(extrasHeight, 0f);
                 _extrasPanel.Left.Set(10, 0f);
@@ -433,14 +433,15 @@ namespace TerraStorage.Content.UI
             float researchHeight = _panelHeight - DisksContentY - 30f;
             _researchPanel = new ResearchPanel(
                 () => _sawPressSinceOpen,
-                () => _connectedDiskIds);
+                () => _connectedDiskIds,
+                () => _terminal?.ID ?? -1);
             _researchPanel.Width.Set(-20, 1f);
             _researchPanel.Height.Set(researchHeight, 0f);
             _researchPanel.Left.Set(10, 0f);
             _researchPanel.Top.Set(DisksContentY, 0f);
 
             // The panel is built after the framework's OnInitialize pass, so initialise it by hand;
-            // the tab is attached by the Update() gate only when the Journey Mode + disk + SP gates hold.
+            // the tab is attached by the Update() gate only when the Journey Mode gates hold.
             _researchPanel.OnInitialize();
         }
 
@@ -1074,9 +1075,9 @@ namespace TerraStorage.Content.UI
                 SwitchTab(ActiveTab.Crafting);
 
             // Live-gate the Research tab. The flag can be toggled after load, so build the tab on
-            // demand; then show it only while Journey Mode + single-player hold. UIElement has no
-            // Visible in this tML, so show/hide by attaching/detaching the tab. If the gates lapse
-            // while it is open, fall back to Storage.
+            // demand; then show it only while Journey Mode holds. UIElement has no Visible in this
+            // tML, so show/hide by attaching/detaching the tab. If the gates lapse while it is
+            // open, fall back to Storage.
             if (RequisitionConfig.Instance?.EnableResearchDuplication == true)
                 EnsureResearchTab();
 
@@ -1084,8 +1085,7 @@ namespace TerraStorage.Content.UI
             {
                 bool gatesHold = ResearchRule.TabVisible(
                     true,
-                    Main.GameModeInfo.IsJourneyMode,
-                    Main.netMode != NetmodeID.MultiplayerClient);
+                    Main.GameModeInfo.IsJourneyMode);
                 if (gatesHold && !_researchTabAttached)
                 {
                     _mainPanel.Append(_researchTab);
