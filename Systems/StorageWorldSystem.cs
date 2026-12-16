@@ -759,9 +759,10 @@ namespace TerraStorage.Systems
             return items;
         }
 
-        // Defragments the given disks, in the order provided, by moving stacks from later disks into
-        // free space on earlier ones. The sweep is DefragmentCore.Sweep; this resolves the GUIDs it
-        // works over and supplies the rules that need Terraria.
+        // Defragments the given disks, in the order provided: first merges duplicate stacks within
+        // each disk, then moves stacks from later disks into free space on earlier ones. The passes
+        // are DefragmentCore.Restack and DefragmentCore.Sweep; this resolves the GUIDs they work
+        // over and supplies the rules that need Terraria.
         // Returns the GUIDs of every disk whose Items list was modified.
         public List<Guid> Defragment(List<Guid> orderedDiskIds)
         {
@@ -774,8 +775,9 @@ namespace TerraStorage.Systems
             foreach (var data in diskData)
                 disks.Add(new DefragmentDisk<StoredItemStack>(data.Items, data.MaxStacks));
 
-            List<int> movedDiskIndices = DefragmentCore.Sweep(disks,
-                new StoredStackRules(new Dictionary<int, int>()));
+            var rules = new StoredStackRules(new Dictionary<int, int>());
+            List<int> movedDiskIndices = DefragmentCore.Restack(disks, rules);
+            movedDiskIndices.AddRange(DefragmentCore.Sweep(disks, rules));
 
             // A disk named twice in the request is two indices for one GUID, so the ids are
             // deduplicated rather than the indices.

@@ -12,6 +12,10 @@ Extras features contributed by **FallenStar** (github.com/FallenStar08), merged 
 - **Research tab** (Journey Mode, off by default) — lists everything you have researched and spawns unlimited copies; greyed items can be finished off by feeding copies from your storage network
 - **Research as free ingredients** (Journey Mode, off by default) — in the Crafting tab, researched items count as unlimited ingredients, so recipes needing them craft without physical stock
 
+### Fixed
+- Favorited items are no longer deposited into storage by shift-clicking or shift-dragging from the inventory
+- Defragment now merges duplicate stacks inside the same disk as well as moving stacks between disks
+
 ## [0.5.21]
 
 ### Fixed

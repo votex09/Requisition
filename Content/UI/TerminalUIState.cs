@@ -1068,7 +1068,7 @@ namespace TerraStorage.Content.UI
             {
                 for (int i = 0; i < 50; i++)
                 {
-                    if (Main.LocalPlayer.inventory[i].IsAir)
+                    if (Main.LocalPlayer.inventory[i].IsAir || Main.LocalPlayer.inventory[i].favorited)
                         continue;
                     if (!DriveBayUIState.IsMouseOverInventorySlot(i))
                         continue;

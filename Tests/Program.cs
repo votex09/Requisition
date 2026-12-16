@@ -98,6 +98,8 @@ namespace TerraStorage.Tests
             RefundKeepsThePlayersStackNotTheLastOne();
             AStateBoundaryEndsTheDrawWithinOneDisk();
             DefragmentSweepMovesStacksWithoutLosingAny();
+            DefragmentRestacksWithinEachDisk();
+            FavoritedItemsAreNotQuickDeposited();
             SellValueHonoursTheConfiguredRate();
             DuplicateSellSelectionRespectsModeAndKeepCount();
             StationAutoPopulateCoversTheMostMissingStations();
@@ -2985,6 +2987,10 @@ namespace TerraStorage.Tests
             string defragBody = ExtractMethodBody(worldSystem, "public List<Guid> Defragment");
             IsTrue(defragBody.Contains("DefragmentCore.Sweep("),
                 "MX-12 Defragment delegates to the sweep that DG-* executes");
+            int restackAt = defragBody.IndexOf("DefragmentCore.Restack(", StringComparison.Ordinal);
+            int sweepAt = defragBody.IndexOf("DefragmentCore.Sweep(", StringComparison.Ordinal);
+            IsTrue(restackAt >= 0 && sweepAt > restackAt,
+                "MX-12b Defragment restacks within disks before sweeping stacks across them");
             // The property is "does no stack surgery of its own", not "contains no for-loop": a
             // private copy of the sweep written with foreach or while would pass a token match.
             IsTrue(!defragBody.Contains("Items.Add(") && !defragBody.Contains("Items.RemoveAt("),
@@ -4517,6 +4523,76 @@ namespace TerraStorage.Tests
             DefragmentSweepNeverCreatesOrDestroysAUnit();
             DefragmentSweepSurvivesASlotVanishingMidSweep();
             DefragmentSweepConservesUnitsAndModState();
+        }
+
+        private static void DefragmentRestacksWithinEachDisk()
+        {
+            Section("Defragment restacks duplicate stacks within a disk");
+
+            var rules = new FakeDefragmentRules();
+
+            var duplicates = FakeDisks.Disk(10, FakeDisks.Stack(7, 10), FakeDisks.Stack(7, 20));
+            var report = DefragmentCore.Restack(new[] { duplicates }, rules);
+            Eq(FakeDisks.Layout(duplicates), "t7x30", "RS-01 duplicate stacks on one disk merge");
+            Eq(string.Join(",", report), "0", "RS-01a and the disk is reported modified");
+
+            var single = FakeDisks.Disk(10, FakeDisks.Stack(7, 10));
+            var empty = FakeDisks.Disk(10);
+            var mixed = FakeDisks.Disk(10, FakeDisks.Stack(7, 10), FakeDisks.Stack(7, 20), FakeDisks.Stack(8, 5));
+            var mixedReport = DefragmentCore.Restack(new[] { single, empty, mixed }, rules);
+            Eq(FakeDisks.Layout(mixed), "t7x30,t8x5", "RS-02 only duplicates merge; other identities keep their slots");
+            Eq(string.Join(",", mixedReport), "2", "RS-02a untouched disks are not reported");
+            Eq(FakeDisks.Layout(single), "t7x10", "RS-02b a single-stack disk is unchanged");
+
+            var spill = FakeDisks.Disk(10, FakeDisks.Stack(7, 90), FakeDisks.Stack(7, 30));
+            DefragmentCore.Restack(new[] { spill }, rules);
+            Eq(FakeDisks.Layout(spill), "t7x99,t7x21", "RS-03 restack fills to maxStack and leaves the remainder");
+
+            var three = FakeDisks.Disk(10, FakeDisks.Stack(7, 50), FakeDisks.Stack(7, 20), FakeDisks.Stack(7, 10));
+            DefragmentCore.Restack(new[] { three }, rules);
+            Eq(FakeDisks.Layout(three), "t7x80", "RS-04 one stack absorbs several later duplicates");
+
+            var state = FakeDisks.Disk(10, FakeDisks.Stack(7, 10, "A"), FakeDisks.Stack(7, 20, "B"));
+            var stateReport = DefragmentCore.Restack(new[] { state }, rules);
+            Eq(FakeDisks.Layout(state), "t7x10,t7x20", "RS-05 different mod state stays separate");
+            Eq(stateReport.Count, 0, "RS-05a and reports no change");
+
+            var uniqueFirst = FakeDisks.Disk(10, FakeDisks.Unique(7, 5), FakeDisks.Stack(7, 10));
+            var uniqueLast = FakeDisks.Disk(10, FakeDisks.Stack(7, 10), FakeDisks.Unique(7, 5));
+            var prefixA = FakeDisks.Disk(10, FakeDisks.Stack(7, 10, prefixId: 0), FakeDisks.Stack(7, 20, prefixId: 1));
+            DefragmentCore.Restack(new[] { uniqueFirst, uniqueLast, prefixA }, rules);
+            Eq(FakeDisks.Layout(uniqueLast), "t7x10,t7x5", "RS-06 a unique donor never folds into a plain stack");
+            Eq(uniqueFirst.Items.Count, 2, "RS-06a nor does a plain donor fold into a unique stack");
+            Eq(FakeDisks.Layout(prefixA), "t7x10,t7x20", "RS-07 different prefixes stay apart");
+
+            var first = FakeDisks.Disk(10, FakeDisks.Stack(7, 10), FakeDisks.Stack(7, 20));
+            var alias = FakeDisks.Alias(first);
+            var aliasReport = DefragmentCore.Restack(new[] { first, alias }, rules);
+            Eq(FakeDisks.Layout(first), "t7x30", "RS-08 a disk named twice restacks once");
+            Eq(string.Join(",", aliasReport), "0", "RS-08a and is reported only for the first index");
+
+            int before = FakeDisks.TotalUnits(three, state, uniqueFirst, uniqueLast, prefixA);
+            DefragmentCore.Restack(new[] { three, state, uniqueFirst, uniqueLast, prefixA }, rules);
+            Eq(FakeDisks.TotalUnits(three, state, uniqueFirst, uniqueLast, prefixA), before,
+                "RS-09 restack conserves every unit");
+        }
+
+        private static void FavoritedItemsAreNotQuickDeposited()
+        {
+            Section("Favorited items stay out of quick deposits");
+
+            string repoRoot = FindRepoRoot();
+            IsTrue(repoRoot != null, "FAV-01 repo root located from " + AppContext.BaseDirectory);
+            if (repoRoot == null) return;
+
+            string storagePlayer = ReadModSource(repoRoot, "Systems/StoragePlayerSystem.cs");
+            string depositBody = ExtractMethodBody(storagePlayer, "private bool DepositToStorage");
+            IsTrue(depositBody.Contains("item.IsAir || item.favorited"),
+                "FAV-01 shift-click deposit skips favorited items");
+
+            string terminal = ReadModSource(repoRoot, "Content/UI/TerminalUIState.cs");
+            IsTrue(terminal.Contains("Main.LocalPlayer.inventory[i].IsAir || Main.LocalPlayer.inventory[i].favorited"),
+                "FAV-02 shift-drag deposit skips favorited items");
         }
 
         // The net under everything above. Each case asserts the layout it expects, but a layout

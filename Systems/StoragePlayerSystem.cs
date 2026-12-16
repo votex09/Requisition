@@ -195,7 +195,7 @@ namespace TerraStorage.Systems
         private bool DepositToStorage(Item[] inventory, int slot)
         {
             var item = inventory[slot];
-            if (item.IsAir)
+            if (item.IsAir || item.favorited)
                 return true;
 
             if (Main.netMode == NetmodeID.MultiplayerClient)

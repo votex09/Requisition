@@ -51,6 +51,93 @@ namespace TerraStorage.Common
 
     public static class DefragmentCore
     {
+        // Merges duplicate stacks already sharing a disk, returning the indices of every disk whose
+        // contents changed, ascending. Stacks of different identity or mod state stay apart, using
+        // the same CanMerge rule the across-disk sweep asks. Capacity is not a barrier: restacking
+        // only frees slots.
+        public static List<int> Restack<TStack, TRules>(IReadOnlyList<DefragmentDisk<TStack>> disks,
+            TRules rules) where TStack : class where TRules : IDefragmentRules<TStack>
+        {
+            if (disks == null)
+                throw new ArgumentNullException(nameof(disks));
+
+            var mergeCandidates = new MergeCandidateIndex();
+            var modifiedDisks = new List<int>();
+
+            for (int diskIndex = 0; diskIndex < disks.Count; diskIndex++)
+            {
+                DefragmentDisk<TStack> disk = disks[diskIndex];
+                if (disk.Items.Count < 2)
+                    continue;
+
+                if (RestackDisk(disk, rules, mergeCandidates))
+                    modifiedDisks.Add(diskIndex);
+            }
+
+            return modifiedDisks;
+        }
+
+        private static bool RestackDisk<TStack, TRules>(DefragmentDisk<TStack> disk, TRules rules,
+            MergeCandidateIndex mergeCandidates) where TStack : class where TRules : IDefragmentRules<TStack>
+        {
+            mergeCandidates.Clear();
+            int originalCount = disk.Items.Count;
+            int writeIndex = 0;
+            bool changed = false;
+
+            for (int readIndex = 0; readIndex < originalCount; readIndex++)
+            {
+                TStack stack = disk.Items[readIndex];
+                int itemType = rules.GetItemType(stack);
+                int prefixId = rules.GetPrefixId(stack);
+                int originalStackCount = rules.GetCount(stack);
+                int remaining = originalStackCount;
+
+                IReadOnlyList<int> candidates = mergeCandidates.GetCandidates(itemType, prefixId);
+                int candidateCount = candidates.Count;
+
+                if (candidateCount > 0 && !rules.IsUnique(stack))
+                {
+                    for (int c = 0; c < candidateCount && remaining > 0; c++)
+                    {
+                        TStack target = disk.Items[candidates[c]];
+                        int targetMaxStack = rules.GetMaxStack(target);
+                        int targetCount = rules.GetCount(target);
+                        if (targetCount >= targetMaxStack || !rules.CanMerge(target, stack))
+                            continue;
+
+                        int transferred = Math.Min(remaining, targetMaxStack - targetCount);
+                        rules.SetCount(target, targetCount + transferred);
+                        remaining -= transferred;
+                        changed = true;
+                    }
+                }
+
+                if (remaining <= 0)
+                    continue;
+
+                if (remaining != originalStackCount)
+                {
+                    rules.SetCount(stack, remaining);
+                    changed = true;
+                }
+
+                if (writeIndex != readIndex)
+                    disk.Items[writeIndex] = stack;
+
+                mergeCandidates.Add(itemType, prefixId, writeIndex);
+                writeIndex++;
+            }
+
+            if (writeIndex < originalCount)
+            {
+                disk.Items.RemoveRange(writeIndex, originalCount - writeIndex);
+                changed = true;
+            }
+
+            return changed;
+        }
+
         // Moves stacks from later disks into free space on earlier ones, returning the indices of
         // every disk whose contents changed, ascending.
         //
