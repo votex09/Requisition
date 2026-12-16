@@ -22,11 +22,12 @@ namespace TerraStorage.Content.UI.Elements
     public class UIModSelector : UIElement
     {
         public const float ButtonHeight = 30f;
-        private const float ListGap = 2f;
+        private const float ListGap = 4f;
+        private const float ListPadding = 4f;
         private const float RowHeight = 24f;
-        private const float ScrollbarWidth = 12f;
+        private const float ScrollbarWidth = 10f;
         private const int MaxVisibleRows = 8;
-        private const int ScrollThumbMinHeight = 18;
+        private const int ScrollThumbMinHeight = 16;
 
         private readonly struct ModOption
         {
@@ -117,12 +118,12 @@ namespace TerraStorage.Content.UI.Elements
                 (int)dims.X,
                 (int)(dims.Y + ButtonHeight + ListGap),
                 (int)dims.Width,
-                (int)(visibleRows * RowHeight));
+                (int)(visibleRows * RowHeight + ListPadding * 2f));
         }
 
         private Rectangle GetScrollTrack(Rectangle listRect)
-            => new Rectangle(listRect.Right - (int)ScrollbarWidth - 2, listRect.Y + 2,
-                (int)ScrollbarWidth, listRect.Height - 4);
+            => new Rectangle(listRect.Right - (int)ScrollbarWidth - 3, listRect.Y + (int)ListPadding,
+                (int)ScrollbarWidth, listRect.Height - (int)(ListPadding * 2f));
 
         private Rectangle GetScrollThumb(Rectangle listRect)
         {
@@ -148,7 +149,7 @@ namespace TerraStorage.Content.UI.Elements
             _draggingScrollbar = false;
             _scrollOffset = Math.Clamp(_selectedIndex, 0, MaxScroll);
             int visibleRows = Math.Min(MaxVisibleRows, Math.Max(1, _options.Count));
-            Height.Set(ButtonHeight + ListGap + visibleRows * RowHeight, 0f);
+            Height.Set(ButtonHeight + ListGap + visibleRows * RowHeight + ListPadding * 2f, 0f);
             Recalculate();
             OnOpenChanged?.Invoke(true);
         }
@@ -207,9 +208,10 @@ namespace TerraStorage.Content.UI.Elements
                 return;
             }
 
-            int row = (int)((p.Y - listRect.Y) / RowHeight);
+            int rowsTop = listRect.Y + (int)ListPadding;
+            int row = (int)((p.Y - rowsTop) / RowHeight);
             int optionIndex = _scrollOffset + row;
-            if (optionIndex >= 0 && optionIndex < _options.Count)
+            if (p.Y >= rowsTop && optionIndex >= 0 && optionIndex < _options.Count)
             {
                 SelectIndex(optionIndex);
                 CloseList();
@@ -298,31 +300,31 @@ namespace TerraStorage.Content.UI.Elements
             Rectangle buttonRect = GetButtonRect(dims);
             bool buttonHover = buttonRect.Contains(mouse);
 
+            bool filterActive = !string.IsNullOrEmpty(SelectedModKey);
             Color buttonBg = _open || buttonHover
                 ? new Color(90, 115, 205) * 0.95f
                 : new Color(63, 82, 151) * 0.85f;
             Utils.DrawInvBG(sb, buttonRect, buttonBg);
 
-            bool filterActive = !string.IsNullOrEmpty(SelectedModKey);
-            Color borderColor = filterActive
-                ? new Color(60, 200, 200) * 0.9f
-                : new Color(89, 116, 213) * 0.7f;
-            UIDrawHelpers.DrawRectBorder(sb, buttonRect, borderColor);
+            if (filterActive)
+                UIDrawHelpers.DrawSolidRect(sb,
+                    new Rectangle(buttonRect.X + 4, buttonRect.Y + 5, 2, buttonRect.Height - 10),
+                    new Color(60, 200, 200));
 
             string label = _options.Count > 0 && _selectedIndex < _options.Count
                 ? _options[_selectedIndex].DisplayName
                 : "";
-            const float textScale = 0.75f;
-            float arrowWidth = 16f;
-            label = FitText(label, buttonRect.Width - 16f - arrowWidth, textScale);
+            const float textScale = 0.72f;
+            const float arrowSpace = 18f;
+            float labelLeft = buttonRect.X + (filterActive ? 11f : 8f);
+            label = FitText(label, buttonRect.Right - arrowSpace - labelLeft, textScale);
             var textSize = FontAssets.MouseText.Value.MeasureString(label) * textScale;
             Utils.DrawBorderString(sb, label,
-                new Vector2(buttonRect.X + 8f,
+                new Vector2(labelLeft,
                     buttonRect.Y + (buttonRect.Height - textSize.Y) / 2f + textSize.Y * UIControls.ButtonNudgeFrac),
                 Color.White, textScale);
-            Utils.DrawBorderString(sb, _open ? "▲" : "▼",
-                new Vector2(buttonRect.Right - arrowWidth, buttonRect.Y + buttonRect.Height / 2f - 10f),
-                Color.White, 0.6f);
+
+            DrawChevron(sb, buttonRect.Right - 15, buttonRect.Y + buttonRect.Height / 2, !_open);
 
             if (buttonHover)
             {
@@ -337,30 +339,32 @@ namespace TerraStorage.Content.UI.Elements
             Rectangle listRect = GetListRect(dims);
             UIDrawHelpers.DrawUnderlay(sb, listRect);
             Utils.DrawInvBG(sb, listRect, new Color(28, 36, 70) * 0.98f);
-            UIDrawHelpers.DrawRectBorder(sb, listRect, new Color(89, 116, 213) * 0.8f);
 
             int visibleRows = Math.Min(MaxVisibleRows, _options.Count);
             bool needsScroll = _options.Count > visibleRows;
-            float rowTextWidth = listRect.Width - 16f - (needsScroll ? ScrollbarWidth + 2f : 0f);
+            int rowsTop = listRect.Y + (int)ListPadding;
+            float rowTextWidth = listRect.Width - 18f - (needsScroll ? ScrollbarWidth + 3f : 0f);
             for (int row = 0; row < visibleRows; row++)
             {
                 int optionIndex = _scrollOffset + row;
                 if (optionIndex >= _options.Count)
                     break;
 
-                var rowRect = new Rectangle(listRect.X + 1, (int)(listRect.Y + row * RowHeight),
-                    listRect.Width - 2, (int)RowHeight);
+                var rowRect = new Rectangle(listRect.X + 3, rowsTop + (int)(row * RowHeight),
+                    listRect.Width - 6, (int)RowHeight - 2);
                 bool selected = optionIndex == _selectedIndex;
                 bool hover = rowRect.Contains(mouse);
                 if (selected)
-                    Utils.DrawInvBG(sb, rowRect, new Color(70, 130, 60) * 0.95f);
+                    UIDrawHelpers.DrawSolidRect(sb, rowRect, new Color(73, 94, 171) * 0.95f);
                 else if (hover)
-                    Utils.DrawInvBG(sb, rowRect, new Color(90, 115, 205) * 0.95f);
+                    UIDrawHelpers.DrawSolidRect(sb, rowRect, new Color(90, 115, 205) * 0.75f);
 
-                string rowLabel = FitText(_options[optionIndex].DisplayName, rowTextWidth, 0.72f);
+                string rowLabel = FitText(_options[optionIndex].DisplayName, rowTextWidth, 0.7f);
+                float rowTextH = FontAssets.MouseText.Value.MeasureString(rowLabel).Y * 0.7f;
                 Utils.DrawBorderString(sb, rowLabel,
-                    new Vector2(rowRect.X + 6f, rowRect.Y + (RowHeight - FontAssets.MouseText.Value.MeasureString(rowLabel).Y * 0.72f) / 2f),
-                    Color.White, 0.72f);
+                    new Vector2(rowRect.X + 6f,
+                        rowRect.Y + (rowRect.Height - rowTextH) / 2f + rowTextH * UIControls.ButtonNudgeFrac),
+                    selected ? Color.White : new Color(232, 236, 246), 0.7f);
 
                 if (hover)
                 {
@@ -378,6 +382,19 @@ namespace TerraStorage.Content.UI.Elements
                     ? new Color(140, 160, 220)
                     : new Color(100, 120, 180);
                 UIDrawHelpers.DrawSolidRect(sb, thumb, thumbColor);
+            }
+        }
+
+        // Draws a small crisp triangle instead of relying on a font glyph, which rendered oversized
+        // and off-centre at this size. Points down when closed, up when the list is open.
+        private static void DrawChevron(SpriteBatch sb, int centerX, int centerY, bool pointsDown)
+        {
+            for (int row = 0; row < 4; row++)
+            {
+                int halfWidth = pointsDown ? 4 - row : row + 1;
+                UIDrawHelpers.DrawSolidRect(sb,
+                    new Rectangle(centerX - halfWidth, centerY - 4 + row * 2, halfWidth * 2 + 1, 2),
+                    Color.White);
             }
         }
 
