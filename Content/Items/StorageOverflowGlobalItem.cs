@@ -8,7 +8,7 @@ namespace TerraStorage.Content.Items
     // Companion to StorageOverflowPlayer: reports virtual inventory space while overflow storage
     // is active, and pulls items toward the player when their real inventory is full so the
     // pickup hook can route them into storage. Part of the Smart Overflow feature contributed by
-    // FallenStar (github.com/FallenStar08) and merged with permission.
+    // FallenStar (github.com/FallenStar08) and merged from the standalone Requisition Extras addon.
     public class StorageOverflowGlobalItem : GlobalItem
     {
         // Claim virtual space only when the network can actually take the item. Returning true while

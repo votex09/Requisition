@@ -2,7 +2,7 @@
 ## [0.6.0]
 
 ### Added
-Extras features contributed by **FallenStar** (github.com/FallenStar08), merged from the standalone "Requisition Extras" addon with permission, plus a few of our own. Each can be turned off in the mod config (Mods → Requisition → Config):
+Extras features contributed by **FallenStar** (github.com/FallenStar08), merged from the standalone "Requisition Extras" addon with credit, plus a few of our own. FallenStar was asked for permission to merge them but did not respond; these features will be removed if FallenStar requests it. Each can be turned off in the mod config (Mods → Requisition → Config):
 - **Smart Overflow** — when your inventory is full, picked-up items go to your storage network instead of the ground, as long as you carry a bound Remote Terminal (single-player)
 - **Sell Duplicates** — a new Utilities tab in the Terminal that sells spare copies of unstackable gear held in your network; favourited and unique (per-instance) items are never sold. A **Sell Value** setting controls what fraction of an item's price you get (default 20%; 50% matches selling to an NPC)
 - **Fishing and Pets filters** — new filter buttons in the storage search bar

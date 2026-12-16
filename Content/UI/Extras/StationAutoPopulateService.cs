@@ -14,7 +14,7 @@ namespace TerraStorage.Content.UI.Extras
     // Fills a Crafting Core's empty station slots with station items pulled from storage, so the
     // most missing crafting stations become available without shift-clicking each one in by hand.
     // Feature contributed by FallenStar (github.com/FallenStar08), merged from the standalone
-    // Requisition Extras addon with permission. Gated by EnableStationAutoPopulate.
+    // Requisition Extras addon. Gated by EnableStationAutoPopulate.
     //
     // Scoped to the network of a bound Remote Terminal you are carrying - the same convention as
     // smart overflow and network-key unlock - so no multi-network cache is needed. Single-player

@@ -17,7 +17,7 @@ namespace TerraStorage.Systems
     // whichever Terminal(s) a Remote Terminal in your inventory is bound to.
     //
     // Feature contributed by FallenStar (github.com/FallenStar08), merged from the standalone
-    // Requisition Extras addon with permission. Gated by EnableSmartOverflow. Single-player only
+    // Requisition Extras addon. Gated by EnableSmartOverflow. Single-player only
     // for now - in multiplayer the deposit must be routed through the server.
     public class StorageOverflowPlayer : ModPlayer
     {

@@ -11,7 +11,7 @@ namespace TerraStorage.Content.Items
     // Live tooltip for the Remote Terminal: shows the bound Terminal's tile coordinates and the
     // current used/total capacity of its connected network, colour-coded by how full it is.
     // Feature contributed by FallenStar (github.com/FallenStar08), merged from the standalone
-    // Requisition Extras addon with permission. Gated by EnableRemoteTooltips.
+    // Requisition Extras addon. Gated by EnableRemoteTooltips.
     public class RemoteTerminalTooltip : GlobalItem
     {
         public override bool AppliesToEntity(Item entity, bool lateInstantiation)

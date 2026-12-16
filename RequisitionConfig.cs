@@ -29,7 +29,7 @@ namespace TerraStorage
         [Header("Utilities")]
 
         // Utilities features merged from the standalone "Requisition Extras" addon by FallenStar
-        // (github.com/FallenStar08), merged with permission. These mutate shared world state or the
+        // (github.com/FallenStar08). These mutate shared world state or the
         // economy, so they are server-authoritative; the pure-UX Extras toggles stay client-side.
         [DefaultValue(true)]
         public bool EnableSellDuplicatesTab { get; set; }

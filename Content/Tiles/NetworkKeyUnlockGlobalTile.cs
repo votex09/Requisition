@@ -9,8 +9,8 @@ namespace TerraStorage.Content.Tiles
 {
     // Lets a locked chest be opened with a key held in your storage network instead of your
     // inventory, as long as you carry a bound Remote Terminal. Feature contributed by FallenStar
-    // (github.com/FallenStar08), merged from the standalone Requisition Extras addon with
-    // permission. Gated by EnableNetworkKeyUnlock.
+    // (github.com/FallenStar08), merged from the standalone Requisition Extras addon.
+    // Gated by EnableNetworkKeyUnlock.
     //
     // Scoped narrower than the addon: the addon searched every bound network via a cache; this
     // uses the network of a Remote Terminal you are actually carrying, which needs no cache.

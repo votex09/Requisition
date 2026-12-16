@@ -13,7 +13,8 @@ namespace TerraStorage.Content.UI.Extras
     // The Terminal's "Extras" tab: sells duplicate unstackable equipment held in the connected
     // storage network. Uses the shared UIControls (square checkbox, stepper, action button) so it
     // matches the Crafting tab and the rest of the Terminal UI.
-    // Feature contributed by FallenStar (github.com/FallenStar08), merged with permission.
+    // Feature contributed by FallenStar (github.com/FallenStar08), merged from the standalone
+    // Requisition Extras addon.
     public sealed class ExtrasPanel : UIElement
     {
         private readonly Func<IReadOnlyList<Guid>> _getDiskIds;
