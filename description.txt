@@ -81,6 +81,7 @@ Fully multiplayer-compatible and server-authoritative: packets name the Terminal
 [*] Disk data is preserved through storage, cloning, and network operations.
 [*] [b]androLib (Vacuum Bags)[/b] support — optional "Deposit to Requisition" button on vacuum bag UIs.
 [*] [b]Mod of Redemption (Ritualist)[/b] support — adds a Ritualist Weapons filter category grouping daggers and rites when loaded.
+[*] Damage-dealing accessories stay under Accessories instead of Weapons.
 [/list]
 
 [hr][/hr]
