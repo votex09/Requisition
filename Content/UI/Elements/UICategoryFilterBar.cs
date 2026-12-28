@@ -320,6 +320,16 @@ namespace TerraStorage.Content.UI.Elements
             if (item.pick > 0 || item.axe > 0 || item.hammer > 0 || item.fishingPole > 0)
                 return ItemCategory.Tools;
 
+            // Accessories before weapons: damage-bearing accessories (MoR's Holoshield,
+            // InfectionShield, BurningEyeRing, etc.) use a damage value for their equipped
+            // projectile/effect and must not be mistaken for weapons.
+            if (item.accessory)
+            {
+                if (item.vanity)
+                    return ItemCategory.Vanity;
+                return ItemCategory.Accessories;
+            }
+
             // Weapons by damage type
             // Also catch items with no listed damage but a non-default damage class and a use action
             // (e.g. Thorium's Healer weapons set damage=-1 but have useStyle + shoot + custom DamageType)
@@ -364,12 +374,7 @@ namespace TerraStorage.Content.UI.Elements
             }
 
             // Accessories
-            if (item.accessory)
-            {
-                if (item.vanity)
-                    return ItemCategory.Vanity;
-                return ItemCategory.Accessories;
-            }
+            // (classified before weapons above)
 
             // Vanity items (dyes, etc.)
             if (item.vanity)

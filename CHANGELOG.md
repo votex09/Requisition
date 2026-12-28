@@ -4,6 +4,9 @@
 ### Added
 - **Mod of Redemption compatibility — Ritualist Weapons filter category** — when Mod of Redemption is loaded, the Terminal filter bar adds a **Ritualist Weapons** category that groups its daggers and rites together instead of splitting daggers into Melee and rites into Other Weapons
 
+### Fixed
+- **Damage-dealing accessories are no longer sorted under weapons.** Accessories with a damage value for their equipped effect — such as Mod of Redemption's Holoshield, InfectionShield, BurningEyeRing, CrackedDrillHead, CreedRing, SkullOfBloodstone, and VasaraPendant — now appear under **Accessories** instead of Melee or Other Weapons
+
 ## [0.6.0]
 
 ### Added
