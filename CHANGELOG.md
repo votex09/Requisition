@@ -1,4 +1,9 @@
 # Requisition Changelog
+## [0.6.1]
+
+### Added
+- **Mod of Redemption compatibility — Ritualist Weapons filter category** — when Mod of Redemption is loaded, the Terminal filter bar adds a **Ritualist Weapons** category that groups its daggers and rites together instead of splitting daggers into Melee and rites into Other Weapons
+
 ## [0.6.0]
 
 ### Added

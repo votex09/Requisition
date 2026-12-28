@@ -93,6 +93,7 @@ Fully multiplayer-compatible and server-authoritative: packets name the Terminal
 - Damage class filters catch modded subclasses (Calamity Rogue, True Melee, etc.)
 - Disk data is preserved through all storage, cloning, and network operations
 - **androLib (Vacuum Bags)** support — optional "Deposit to Requisition" button on vacuum bag UIs when androLib is installed
+- **Mod of Redemption (Ritualist)** support — when Redemption is loaded, a dedicated **Ritualist Weapons** filter category groups its daggers and rites together
 
 ---
 

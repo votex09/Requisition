@@ -12,7 +12,7 @@ more, nothing less.** Whatever a subscriber downloads should be reproducible fro
   **only at release time**. Never merge a feature into `master` while it is still
   unreleased — that would make `master` ahead of live.
 - Each release is tagged `vX.Y.Z` (lightweight tag on the `master` commit), matching the
-  `build.txt` version. Existing tags: `v0.5.2`, `v0.5.12`, `v0.5.20`.
+  `build.txt` version. Existing tags: `v0.5.2`, `v0.5.12`, `v0.5.20`, `v0.6.0`.
 
 ## Release checklist
 
