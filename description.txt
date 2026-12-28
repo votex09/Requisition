@@ -8,7 +8,7 @@ The network access point: browse, deposit, withdraw, and craft from a searchable
 
 [b]Filters, Sorting & Search[/b]
 [list]
-[*] 18 category filters (20 with ThoriumMod): left-click isolates, right-click toggles. 8 sort modes.
+[*] 18 category filters by default, plus 2 with ThoriumMod and 1 with Mod of Redemption: left-click isolates, right-click toggles. 8 sort modes.
 [*] Favorited items sort to the top and persist per character.
 [*] Search by name, [b]#[/b] for tooltip/property, or [b]@[/b] for mod.
 [*] [b]Mod Selector[/b] beside the search bar filters Storage and Crafting by installed mod or vanilla.

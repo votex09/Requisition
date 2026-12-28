@@ -10,7 +10,7 @@ Adds a networked bulk storage system to Terraria. Store thousands of item stacks
 The access point for the network. Browse, deposit, withdraw, and craft from a searchable item grid. Draggable and resizable.
 
 **Filtering & Sorting**
-18 category filters by default (20 with ThoriumMod loaded): left-click isolates a category, right-click toggles it. 8 sort modes with ascending/descending toggle. Favorited items always sort to the top and persist per character.
+18 category filters by default, plus 2 with ThoriumMod loaded and 1 with Mod of Redemption loaded: left-click isolates a category, right-click toggles it. 8 sort modes with ascending/descending toggle. Favorited items always sort to the top and persist per character.
 
 **Search Prefixes**
 - Type normally to search by name

@@ -35,7 +35,8 @@ namespace TerraStorage.Content.UI.Elements
         Materials,
         Miscellaneous,
         Fishing,   // contributed by FallenStar (Requisition Extras), gated by EnableFishingCategory
-        Pets       // contributed by FallenStar (Requisition Extras), gated by EnablePetsCategory
+        Pets,      // contributed by FallenStar (Requisition Extras), gated by EnablePetsCategory
+        RitualistWeapons // Mod of Redemption (Redemption), shown when loaded
     }
 
     // A bar of 16 toggle buttons, one per <see cref="ItemCategory"/>. Left-click toggles
@@ -54,6 +55,11 @@ namespace TerraStorage.Content.UI.Elements
         private static List<DamageClass> _thoriumSymphonicClasses;
         private static bool _thoriumLoaded;
         private static bool _thoriumDamageClassesResolved;
+
+        // Mod of Redemption Ritualist damage classes, resolved lazily on first classification
+        private static List<DamageClass> _ritualistClasses;
+        private static bool _redemptionLoaded;
+        private static bool _ritualistDamageClassesResolved;
 
         // Categories that are actually active (excludes Thorium categories when not loaded)
         private static List<ItemCategory> _activeCategories;
@@ -78,6 +84,7 @@ namespace TerraStorage.Content.UI.Elements
             if (_activeCategories != null) return;
 
             _thoriumLoaded = ModLoader.TryGetMod("ThoriumMod", out var thorium);
+            _redemptionLoaded = ModLoader.TryGetMod("Redemption", out var redemption);
 
             _activeCategories = new List<ItemCategory>();
             _activeCategoryIcons = new List<int>();
@@ -110,6 +117,15 @@ namespace TerraStorage.Content.UI.Elements
 
                 Add(ItemCategory.RadiantWeapons,   radiantIcon,   "Radiant Weapons (Healer)");
                 Add(ItemCategory.SymphonicWeapons, symphonicIcon, "Symphonic Weapons (Bard)");
+            }
+
+            if (_redemptionLoaded)
+            {
+                int ritualistIcon = ItemID.FallenStar;
+                if (redemption.TryFind<ModItem>("WornDagger", out var ritualistItem))
+                    ritualistIcon = ritualistItem.Type;
+
+                Add(ItemCategory.RitualistWeapons, ritualistIcon, "Ritualist Weapons (Redemption)");
             }
 
             Add(ItemCategory.OtherWeapons,    ItemID.Flamethrower,         "Other Weapons");
@@ -145,6 +161,20 @@ namespace TerraStorage.Content.UI.Elements
             foreach (var name in new[] { "BardDamage" })
                 if (thorium.TryFind<DamageClass>(name, out var dc))
                     _thoriumSymphonicClasses.Add(dc);
+        }
+
+        private static void ResolveRitualistDamageClasses()
+        {
+            if (_ritualistDamageClassesResolved) return;
+            _ritualistDamageClassesResolved = true;
+            _ritualistClasses = new List<DamageClass>();
+
+            if (!ModLoader.TryGetMod("Redemption", out var redemption))
+                return;
+
+            foreach (var name in new[] { "RitualistClass", "RitualistDaggerClass" })
+                if (redemption.TryFind<DamageClass>(name, out var dc))
+                    _ritualistClasses.Add(dc);
         }
 
         public override void LeftClick(UIMouseEvent evt)
@@ -267,6 +297,7 @@ namespace TerraStorage.Content.UI.Elements
         private static ItemCategory ClassifyItemInstance(Item item)
         {
             ResolveThoriumDamageClasses();
+            ResolveRitualistDamageClasses();
             bool fishing = RequisitionClientConfig.Instance?.EnableFishingCategory == true;
             bool pets = RequisitionClientConfig.Instance?.EnablePetsCategory == true;
 
@@ -296,6 +327,11 @@ namespace TerraStorage.Content.UI.Elements
                 || (item.useStyle > ItemUseStyleID.None && item.shoot > ProjectileID.None && item.DamageType != DamageClass.Default);
             if (isWeapon)
             {
+                // Redemption's Ritualist daggers inherit melee effects, so check the dedicated
+                // Ritualist classes before the vanilla Melee branch to keep daggers and rites together.
+                foreach (var dc in _ritualistClasses)
+                    if (item.DamageType == dc || item.DamageType.CountsAsClass(dc))
+                        return ItemCategory.RitualistWeapons;
                 if (item.DamageType.CountsAsClass(DamageClass.Melee) || item.DamageType == DamageClass.MeleeNoSpeed)
                     return ItemCategory.MeleeWeapons;
                 if (item.DamageType.CountsAsClass(DamageClass.Ranged))
